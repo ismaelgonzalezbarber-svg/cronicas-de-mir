@@ -174,32 +174,24 @@ for(const [x,z,k] of [[-65,-34,1.25],[-64,-12,1.4],[-65,13,1.3],[-62,40,1.45],[-
 const villageWalls71=[];
 const hutSite82={x:-12,z:-5};
 parseEmbeddedGLB('models/anglesey_hut_circle.glb',g=>{
- const model=g.scene;const pivot=new THREE.Group();pivot.add(model);
- pivot.updateMatrixWorld(true);
+ // The scan has a tilted, inverted Sketchfab root. Work in its original mesh coordinates.
+ const pivot=new THREE.Group();
+ g.scene.traverse(o=>{if(o.isMesh&&o.geometry){const m=new THREE.Mesh(o.geometry.clone(),o.material);pivot.add(m);}});
  const bounds=new THREE.Box3().setFromObject(pivot),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
  if(![size.x,size.y,size.z].every(v=>Number.isFinite(v)&&v>0))return;
- // A circular perimeter needs extra width to enclose the former rectangular village.
- const sx=104/size.x,sz=112/size.z,sy=Math.min(sx,sz,5/size.y);
- pivot.scale.set(sx,sy,sz);
- pivot.position.set(hutSite82.x-center.x*sx,-bounds.min.y*sy-.06,hutSite82.z-center.z*sz);
- pivot.updateMatrixWorld(true);
- const vertex=new THREE.Vector3(),inverse=new THREE.Matrix4();
- model.traverse(o=>{
-  if(!o.isMesh||!o.geometry||!o.geometry.attributes.position)return;
-  o.geometry=o.geometry.clone();
-  const pos=o.geometry.attributes.position;
-  inverse.copy(o.matrixWorld).invert();
+ const sx=112/size.x,sz=120/size.z,sy=3.2/size.y;
+ for(const mesh of pivot.children){
+  const pos=mesh.geometry.attributes.position;
   for(let i=0;i<pos.count;i++){
-   vertex.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
-   vertex.y+=surfaceY(vertex.x,vertex.z);
-   vertex.applyMatrix4(inverse);
-   pos.setXYZ(i,vertex.x,vertex.y,vertex.z);
+   const x=hutSite82.x+(pos.getX(i)-center.x)*sx;
+   const z=hutSite82.z+(pos.getZ(i)-center.z)*sz;
+   const y=(pos.getY(i)-bounds.min.y)*sy+surfaceY(x,z)-.08;
+   pos.setXYZ(i,x,y,z);
   }
-  pos.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingBox();o.geometry.computeBoundingSphere();
-  o.castShadow=!mobileQuality;o.receiveShadow=true;
- });
+  pos.needsUpdate=true;mesh.geometry.computeVertexNormals();mesh.geometry.computeBoundingBox();mesh.geometry.computeBoundingSphere();
+  mesh.castShadow=!mobileQuality;mesh.receiveShadow=true;
+ }
  scene.add(pivot);
- // No solid central collider: existing buildings, NPCs and roads remain accessible.
 },err=>console.warn('Modelo poblado:',err));
 
 // Village boundary marker beside the existing road.
