@@ -292,7 +292,7 @@ function loadOriental(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  root.updateMatrixWorld(true);const mb=new THREE.Box3().setFromObject(model);const mc=mb.getCenter(new THREE.Vector3()),ms=mb.getSize(new THREE.Vector3());worldColliders.push({type:"rect",x:mc.x,z:mc.z,hx:ms.x*.32,hz:ms.z*.32});
  if(g.animations.length){millMixer=new THREE.AnimationMixer(model);millMixer.clipAction(g.animations[0]).play();}
  }else{root.position.set(12,0,-19);worldColliders.push({type:'rect',x:12,z:-19,hx:size.x*f*.43,hz:size.z*f*.43});}
- model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(kind==='mill'){o.frustumCulled=false;const fix=m=>{if(!m)return m;const c=m.clone();c.transparent=false;c.opacity=1;c.depthTest=true;c.depthWrite=true;c.side=THREE.DoubleSide;c.needsUpdate=true;return c;};o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material);}}});
 },e=>console.warn('Modelo oriental',e));}
 loadOriental('models/model-27.glb','mill');
 loadOriental('models/model-28.glb','house');
