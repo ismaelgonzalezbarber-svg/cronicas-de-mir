@@ -1085,6 +1085,18 @@ installForest("models/model-35.glb",1);
   },e=>console.warn('Vegetación opcional no disponible',e));
  }
  installSmallPlants81();
+ // Real grass: use the opaque ground material from the supplied GLB, not its 2000 individual cards.
+ function installRealGrass82(){
+  parseEmbeddedGLB('models/realtime_grass.glb',g=>{
+   let base=null;
+   g.scene.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m&&m.map&&m.name==='Material'&&!m.transparent&&m.alphaTest===0)base=m;});
+   if(!base){console.warn('RealGrass: no opaque ground texture found');return;}
+   const tex=base.map.clone();tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(65,65);tex.offset.set(0,0);tex.rotation=0;tex.anisotropy=Math.min(mobileQuality?4:8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;
+   ground.material.map=tex;ground.material.needsUpdate=true;
+  },e=>console.warn('RealGrass: previous terrain retained',e));
+ }
+ installRealGrass82();
+
 requestAnimationFrame(loop);
 } catch(err) {
  const label=document.getElementById('loadText');
