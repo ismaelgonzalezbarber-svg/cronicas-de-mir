@@ -129,7 +129,20 @@ const lake=new THREE.Mesh(new THREE.ShapeGeometry((()=>{const sh=new THREE.Shape
 const waterVolumeGeo=new THREE.ExtrudeGeometry(lake.geometry.parameters.shapes,{depth:2.9,bevelEnabled:false,curveSegments:96});
 const waterVolume=new THREE.Mesh(waterVolumeGeo,new THREE.MeshStandardMaterial({color:0x17606b,roughness:.65,transparent:false,side:THREE.DoubleSide}));
 waterVolume.rotation.x=Math.PI/2;waterVolume.position.set(-38,.035,-12); // mirror shape back to match the surface
-waterVolume.scale.y=-1;scene.add(waterVolume);
+waterVolume.scale.y=-1;
+// Match the waterline to the actual triangulated terrain, not the ideal radial outline.
+const shoreVerts=[],ga=ground.geometry.attributes.position,gi=ground.geometry.index;
+function shorePoint(i){return new THREE.Vector3(ga.getX(i),ga.getZ(i),-ga.getY(i));}
+for(let j=0;j<gi.count;j+=3){
+ const tri=[shorePoint(gi.getX(j)),shorePoint(gi.getX(j+1)),shorePoint(gi.getX(j+2))];
+ if(!tri.some(p=>p.y<-.008&&Math.hypot(p.x+38,p.z+12)<13))continue;
+ const poly=[];
+ for(let k=0;k<3;k++){const a=tri[k],b=tri[(k+1)%3],inside=a.y<-.008,next=b.y<-.008;if(inside)poly.push(a);if(inside!==next)poly.push(a.clone().lerp(b,(-.008-a.y)/(b.y-a.y)));}
+ for(let k=1;k+1<poly.length;k++)for(const p of [poly[0],poly[k],poly[k+1]])shoreVerts.push(p.x,.012,p.z);
+}
+if(shoreVerts.length){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(shoreVerts,3));geo.computeVertexNormals();lake.geometry.dispose();lake.geometry=geo;lake.rotation.set(0,0,0);lake.position.set(0,0,0);lake.material.side=THREE.DoubleSide;}
+// The terrain itself encloses the water; keep the underside visible without an exposed extruded rim.
+waterVolume.geometry.dispose();waterVolume.material.dispose();
 let millMixer=null;let swimming=false;
 let millWaterFX=null;
 function setupMillWaterFX(wheel){
@@ -856,8 +869,8 @@ const mainNPC73=[makeVillager72('Liang','Equipamiento',-19,-26,0x405e83),makeVil
 // Dedicated establishments, preserving original model geometry and materials.
 const npcShops97=[
  {url:'models/casa%20comerciante.glb',x:-19,z:-31,width:10,height:11,rotation:Math.PI/2},
- {url:'models/puesto_alquimista_optimizado.glb',x:5,z:-3,width:8,height:7,rotation:Math.PI},
- {url:'models/casa%20maestro%20misiones.glb',x:14,z:-27,width:11,height:12,rotation:0}
+ {url:'models/puesto_alquimista_optimizado.glb',x:5,z:-3,width:8,height:7,rotation:0},
+ {url:'models/casa%20maestro%20misiones.glb',x:14,z:-27,width:11,height:12,rotation:Math.PI}
 ];
 function loadNPCShop97(i){
  if(i>=npcShops97.length)return;
@@ -865,7 +878,13 @@ function loadNPCShop97(i){
  parseEmbeddedGLB(spec.url,g=>{
   try{
    const root=new THREE.Group(),pivot=new THREE.Group(),model=g.scene;root.add(pivot);pivot.add(model);
-   root.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+   root.updateMatrixWorld(true);
+   if(i===1){
+    const all=new THREE.Box3().setFromObject(model),as=all.getSize(new THREE.Vector3()),remove=[];
+    model.traverse(o=>{if(!o.isMesh)return;const bb=new THREE.Box3().setFromObject(o),ss=bb.getSize(new THREE.Vector3());if(ss.x>as.x*.55&&ss.z>as.z*.55&&ss.y<as.y*.12&&bb.min.y<all.min.y+as.y*.15)remove.push(o);});
+    for(const o of remove)o.removeFromParent();
+   }
+   const b=new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
    if(![sz.x,sz.y,sz.z].every(n=>Number.isFinite(n)&&n>0))throw Error('Invalid shop bounds');
    const f=Math.min(spec.width/Math.max(sz.x,sz.z),spec.height/sz.y);
    pivot.scale.setScalar(f);pivot.position.set(-c.x*f,-b.min.y*f,-c.z*f);
@@ -873,7 +892,7 @@ function loadNPCShop97(i){
    model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=true;}});
    scene.add(root);root.updateMatrixWorld(true);
    const wb=new THREE.Box3().setFromObject(root),ws=wb.getSize(new THREE.Vector3()),wc=wb.getCenter(new THREE.Vector3());
-   worldColliders.push({type:'rect',x:wc.x,z:wc.z,hx:ws.x*.43,hz:ws.z*(i===0?.32:.43)});const front=i===1?-1:1;v.x=wc.x+(i===0?1.8:0);v.z=wc.z+front*ws.z*(i===0?.53:.58)-(i===0?1.65:0);v.g.position.set(v.x,surfaceY(v.x,v.z),v.z);
+   worldColliders.push({type:'rect',x:wc.x,z:wc.z,hx:ws.x*.43,hz:ws.z*(i===0?.32:.43)});const front=i===1?-1:1;v.x=wc.x+(i===0?1.8:0);v.z=wc.z+front*ws.z*(i===0?.53:i===1?.36:.60)-(i===0?1.65:0);v.g.position.set(v.x,surfaceY(v.x,v.z),v.z);
   }catch(e){console.warn('Establecimiento NPC',spec.url,e);}
   loadNPCShop97(i+1);
  },e=>{console.warn('Establecimiento NPC',spec.url,e);loadNPCShop97(i+1);});
