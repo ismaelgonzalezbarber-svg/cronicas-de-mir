@@ -76,9 +76,9 @@ const mat=(color,rough=.85,metal=0)=>new THREE.MeshStandardMaterial({color,rough
 const grassTex=makeSurfaceTexture('#526f3c',11,18),dirtTex=makeSurfaceTexture('#806044',22,8),stoneTex=makeSurfaceTexture('#77746c',33,3),woodTex=makeSurfaceTexture('#563a2b',44,2),roofTex=makeSurfaceTexture('#713f32',55,3),leafTex=makeSurfaceTexture('#24543a',66,2);
 const textured=(color,tex,rough=.9,metal=0)=>new THREE.MeshStandardMaterial({color,map:tex,roughness:rough,metalness:metal});
 const mats={grass:[textured(0xffffff,grassTex),textured(0xffffff,grassTex),textured(0xffffff,grassTex),textured(0xffffff,grassTex)],dirt:textured(0xffffff,dirtTex),stone:textured(0xffffff,stoneTex),wood:textured(0xffffff,woodTex),roof:textured(0xffffff,roofTex),leaf:[textured(0xffffff,leafTex),textured(0xffffff,leafTex),textured(0xffffff,leafTex)],skin:mat(0xc58d65),dark:mat(0x202633),gold:mat(0xc3a05b,.45,.45),steel:mat(0xb8c3c7,.3,.7)};
-function lakeEdge(a){return 12+1.25*Math.sin(a*3)+.65*Math.cos(a*5)+.4*Math.sin(a*7);}
-function lakeDistance(x,z){const dx=x+34,dz=z+28;return Math.hypot(dx,dz)-lakeEdge(Math.atan2(dz,dx));}
-function landHeight(x,z){const d=lakeDistance(x,z);const r=Math.hypot(x,z);const edge=THREE.MathUtils.smoothstep(r,53,92);const a=Math.atan2(z,x);const ridge=18+10*Math.sin(a*5+.7)+5*Math.cos(a*9);const base=-2.8*THREE.MathUtils.clamp(-d/3,0,1)+edge*Math.max(3,ridge+3*Math.sin(x*.17)*Math.cos(z*.13))*THREE.MathUtils.smoothstep(d,5,18);const valley=THREE.MathUtils.smoothstep(x,32,55)*(1-THREE.MathUtils.smoothstep(x,145,170))*(1-THREE.MathUtils.smoothstep(Math.abs(z+14),28,48));return base*(1-valley);}
+function lakeEdge(a){return 9+1.0*Math.sin(a*3)+.5*Math.cos(a*5)+.3*Math.sin(a*7);}
+function lakeDistance(x,z){const dx=x+38,dz=z+12;return Math.hypot(dx,dz)-lakeEdge(Math.atan2(dz,dx));}
+function landHeight(x,z){const d=lakeDistance(x,z);const r=Math.hypot(x,z);if(x>=-53&&x<=25&&z>=-38&&z<=24)return -2.8*THREE.MathUtils.clamp(-d/3,0,1);const edge=THREE.MathUtils.smoothstep(r,53,92);const a=Math.atan2(z,x);const ridge=18+10*Math.sin(a*5+.7)+5*Math.cos(a*9);const base=-2.8*THREE.MathUtils.clamp(-d/3,0,1)+edge*Math.max(3,ridge+3*Math.sin(x*.17)*Math.cos(z*.13))*THREE.MathUtils.smoothstep(d,5,18);const valley=THREE.MathUtils.smoothstep(x,32,55)*(1-THREE.MathUtils.smoothstep(x,145,170))*(1-THREE.MathUtils.smoothstep(Math.abs(z+14),28,48));return base*(1-valley);}
 function surfaceY(x,z){return Math.max(0,landHeight(x,z));}
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(380,380,260,260),mats.grass[0]);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 const gp=ground.geometry.attributes.position;for(let i=0;i<gp.count;i++){const x=gp.getX(i),z=-gp.getY(i);gp.setZ(i,landHeight(x,z));}gp.needsUpdate=true;ground.geometry.computeVertexNormals();const terrainColors=[];for(let i=0;i<gp.count;i++){const x=gp.getX(i),z=-gp.getY(i),v=.79+.11*Math.sin(x*.13+Math.cos(z*.17))+.08*Math.sin(z*.29+x*.21);const c=new THREE.Color().setRGB(v,v*.98,v*.86);if(Math.abs(lakeDistance(x,z))<1.6)c.lerp(new THREE.Color(0x9b8664),.55);terrainColors.push(c.r,c.g,c.b);}ground.geometry.setAttribute('color',new THREE.Float32BufferAttribute(terrainColors,3));ground.material=ground.material.clone();ground.material.vertexColors=true;
@@ -113,32 +113,36 @@ const rg68=new THREE.IcosahedronGeometry(1,1);const rp68=rg68.attributes.positio
 
 // Grass variation patches and a winding earth path.
 for(let i=0;i<0;i++){const x=(Math.sin(i*91.7)*.5+.5)*150-75,z=(Math.cos(i*37.2)*.5+.5)*150-75;if(Math.hypot(x+34,z+28)<13.5)continue;const patch=new THREE.Mesh(new THREE.CircleGeometry(THREE.MathUtils.randFloat(1.2,2.5),18),mats.grass[i%4]);patch.rotation.x=-Math.PI/2;patch.position.set(x,.008,z);patch.receiveShadow=true;scene.add(patch);}
-const pathPts=[[-45,28],[-29,19],[-13,9],[3,-3],[17,-14],[24,-14],[35,-14],[50,-14],[65,-14],[78,-14],[96,-14],[115,-14],[133,-14]].map(([x,z])=>new THREE.Vector3(x,.035,z));
-const pathCurve=new THREE.CatmullRomCurve3(pathPts);
-const roadVerts=[],roadIndices=[],roadSteps=100,roadHalfWidth=2.05;
-for(let i=0;i<=roadSteps;i++){
- const t=i/roadSteps,pt=pathCurve.getPoint(t),tan=pathCurve.getTangent(t);
- const side=new THREE.Vector3(-tan.z,0,tan.x).normalize();
- roadVerts.push(pt.x+side.x*roadHalfWidth,.045,pt.z+side.z*roadHalfWidth);
- roadVerts.push(pt.x-side.x*roadHalfWidth,.045,pt.z-side.z*roadHalfWidth);
- if(i<roadSteps){const a=i*2;roadIndices.push(a,a+1,a+2,a+1,a+3,a+2);}
+const villageRoads98=[[-23,-24,0,-24],[-23,-4,0,-4],[-23,-24,-23,-4],[0,-24,0,-4],[0,-14,133,-14]];
+const pathCurve={getPoints(n){return villageRoads98.flatMap(([x,z,u,v])=>Array.from({length:Math.max(2,Math.ceil(Math.hypot(u-x,v-z)*2))},(_,i)=>new THREE.Vector3(x+(u-x)*i/(Math.max(2,Math.ceil(Math.hypot(u-x,v-z)*2))-1),.045,z+(v-z)*i/(Math.max(2,Math.ceil(Math.hypot(u-x,v-z)*2))-1))));}};
+const roadMat=new THREE.MeshStandardMaterial({color:0xbba180,map:dirtTex,roughness:1,side:THREE.DoubleSide});
+for(const [x,z,u,v] of villageRoads98){
+ const len=Math.hypot(u-x,v-z),horizontal=z===v;
+ const geo=new THREE.PlaneGeometry(horizontal?len+4.1:4.1,horizontal?4.1:len+4.1,Math.max(1,Math.ceil(horizontal?len:4)),Math.max(1,Math.ceil(horizontal?4:len)));
+ const road=new THREE.Mesh(geo,roadMat);road.rotation.x=-Math.PI/2;road.position.set((x+u)/2,.045,(z+v)/2);road.receiveShadow=true;scene.add(road);
 }
-const roadGeo=new THREE.BufferGeometry();
-roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(roadVerts,3));
-roadGeo.setIndex(roadIndices);roadGeo.computeVertexNormals();
-const roadUV=[];for(let i=0;i<=roadSteps;i++)roadUV.push(0,i/roadSteps,1,i/roadSteps);roadGeo.setAttribute("uv",new THREE.Float32BufferAttribute(roadUV,2));const roadMat=new THREE.MeshStandardMaterial({color:0xbba180,map:dirtTex,roughness:1,side:THREE.DoubleSide});
-const road=new THREE.Mesh(roadGeo,roadMat);road.receiveShadow=true;scene.add(road);
-// Small edge stones make the path read as a worn trail, not a raised tube.
-for(let i=2;i<roadSteps;i+=5){const pt=pathCurve.getPoint(i/roadSteps),tan=pathCurve.getTangent(i/roadSteps),side=new THREE.Vector3(-tan.z,0,tan.x).normalize();for(const sign of [-1,1]){const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.22,0),mats.stone);stone.position.set(pt.x+side.x*2.15*sign,.12,pt.z+side.z*2.15*sign);stone.scale.set(1,.55,.8);scene.add(stone);}}
 // Lake and shore.
 const worldColliders=[]; // Registro de obstáculos antes de crear el escenario
 const lakeUniforms={time:{value:0},eye:{value:new THREE.Vector3()}};
-const lake=new THREE.Mesh(new THREE.ShapeGeometry((()=>{const sh=new THREE.Shape();for(let i=0;i<=96;i++){const a=i/96*Math.PI*2,r=lakeEdge(-a);const x=Math.cos(a)*r,y=Math.sin(a)*r;i?sh.lineTo(x,y):sh.moveTo(x,y);}return sh;})()),new THREE.ShaderMaterial({uniforms:lakeUniforms,transparent:true,depthWrite:false,vertexShader:`varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,fragmentShader:`varying vec3 wp;uniform float time;uniform vec3 eye;void main(){vec2 p=wp.xz;float a=sin(p.x*1.7+p.y*.9+time*1.1)*.65+sin(p.y*3.3-p.x*2.1-time*.7)*.35;float b=sin(p.y*2.4-p.x*.8-time*.9)*.6+sin(p.x*4.1+p.y*2.8+time*.6)*.4;vec3 n=normalize(vec3(.10*a,1.,.10*b));vec3 v=normalize(eye-wp);float f=pow(1.-max(dot(n,v),0.),3.);float shine=pow(max(dot(reflect(-normalize(vec3(.5,1.,.3)),n),v),0.),65.);float r=length(p-vec2(-34.,-28.));vec3 c=mix(vec3(.035,.26,.29),vec3(.36,.65,.71),f);c=mix(c,vec3(.20,.49,.42),smoothstep(9.,12.,r)*.65);c+=.012*(a+b)+shine*.35;gl_FragColor=vec4(c,mix(.68,.94,f));}`}));lake.rotation.x=-Math.PI/2;lake.position.set(-34,.05,-28);scene.add(lake);
+const lake=new THREE.Mesh(new THREE.ShapeGeometry((()=>{const sh=new THREE.Shape();for(let i=0;i<=96;i++){const a=i/96*Math.PI*2,r=lakeEdge(-a);const x=Math.cos(a)*r,y=Math.sin(a)*r;i?sh.lineTo(x,y):sh.moveTo(x,y);}return sh;})()),new THREE.ShaderMaterial({uniforms:lakeUniforms,transparent:true,depthWrite:false,vertexShader:`varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,fragmentShader:`varying vec3 wp;uniform float time;uniform vec3 eye;void main(){vec2 p=wp.xz;float a=sin(p.x*1.7+p.y*.9+time*1.1)*.65+sin(p.y*3.3-p.x*2.1-time*.7)*.35;float b=sin(p.y*2.4-p.x*.8-time*.9)*.6+sin(p.x*4.1+p.y*2.8+time*.6)*.4;vec3 n=normalize(vec3(.10*a,1.,.10*b));vec3 v=normalize(eye-wp);float f=pow(1.-max(dot(n,v),0.),3.);float shine=pow(max(dot(reflect(-normalize(vec3(.5,1.,.3)),n),v),0.),65.);float r=length(p-vec2(-38.,-12.));vec3 c=mix(vec3(.035,.26,.29),vec3(.36,.65,.71),f);c=mix(c,vec3(.20,.49,.42),smoothstep(6.5,9.,r)*.65);c+=.012*(a+b)+shine*.35;gl_FragColor=vec4(c,mix(.68,.94,f));}`}));lake.rotation.x=-Math.PI/2;lake.position.set(-38,.05,-12);scene.add(lake);
 // Closed water volume follows the existing irregular shoreline down to the lake bed.
 const waterVolumeGeo=new THREE.ExtrudeGeometry(lake.geometry.parameters.shapes,{depth:2.9,bevelEnabled:false,curveSegments:96});
 const waterVolume=new THREE.Mesh(waterVolumeGeo,new THREE.MeshStandardMaterial({color:0x17606b,roughness:.65,transparent:false,side:THREE.DoubleSide}));
-waterVolume.rotation.x=Math.PI/2;waterVolume.position.set(-34,.035,-28); // mirror shape back to match the surface
-waterVolume.scale.y=-1;scene.add(waterVolume);
+waterVolume.rotation.x=Math.PI/2;waterVolume.position.set(-38,.035,-12); // mirror shape back to match the surface
+waterVolume.scale.y=-1;
+// Match the waterline to the actual triangulated terrain, not the ideal radial outline.
+const shoreVerts=[],ga=ground.geometry.attributes.position,gi=ground.geometry.index;
+function shorePoint(i){return new THREE.Vector3(ga.getX(i),ga.getZ(i),-ga.getY(i));}
+for(let j=0;j<gi.count;j+=3){
+ const tri=[shorePoint(gi.getX(j)),shorePoint(gi.getX(j+1)),shorePoint(gi.getX(j+2))];
+ if(!tri.some(p=>p.y<-.008&&Math.hypot(p.x+38,p.z+12)<13))continue;
+ const poly=[];
+ for(let k=0;k<3;k++){const a=tri[k],b=tri[(k+1)%3],inside=a.y<-.008,next=b.y<-.008;if(inside)poly.push(a);if(inside!==next)poly.push(a.clone().lerp(b,(-.008-a.y)/(b.y-a.y)));}
+ for(let k=1;k+1<poly.length;k++)for(const p of [poly[0],poly[k],poly[k+1]])shoreVerts.push(p.x,.012,p.z);
+}
+if(shoreVerts.length){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(shoreVerts,3));geo.computeVertexNormals();lake.geometry.dispose();lake.geometry=geo;lake.rotation.set(0,0,0);lake.position.set(0,0,0);lake.material.side=THREE.DoubleSide;}
+// The terrain itself encloses the water; keep the underside visible without an exposed extruded rim.
+waterVolume.geometry.dispose();waterVolume.material.dispose();
 let millMixer=null;let swimming=false;
 let millWaterFX=null;
 function setupMillWaterFX(wheel){
@@ -190,11 +194,11 @@ function house(x,z,s=1){
 }
 // Traditional house removed; no collider created.
 // LXXVIII: one orange landmark and twelve spaced pink trees outside the walls.
-tree(-30,13,2.0);
+tree(-11.5,-14,3.2);
 for(const [x,z,k] of [[-65,-34,1.25],[-64,-12,1.4],[-65,13,1.3],[-62,40,1.45],[-38,49,1.3],[-14,52,1.4],[10,51,1.25],[33,55,1.35],[-38,-59,1.3],[-13,-58,1.4],[13,-59,1.25],[38,-57,1.35]])tree(x,z,k);
 
 // Open village: no perimeter meshes or invisible wall colliders.
-const villageWalls71=[[-51,-46,24,-46],[-51,-46,-51,37],[-51,37,24,37],[24,-46,24,-18],[24,-10,24,37]];
+const villageWalls71=[[-53,-38,24,-38],[-53,-38,-53,24],[-53,24,24,24],[24,-38,24,-18],[24,-10,24,24]];
 parseEmbeddedGLB('models/stone_wall.glb',g=>{
  const source=new THREE.Group();source.add(g.scene);source.updateMatrixWorld(true);
  let bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3());
@@ -290,9 +294,9 @@ function humanoid(tunic=0x31516a,kind='hero'){
  parts.sword=sword;g.userData.animParts=parts;g.userData.animTime=0;g.userData.attackAnim=0;
  return g;
 }
-const player=humanoid(0x315b78,'hero');player.position.set(0,0,0);scene.add(player);
+const player=humanoid(0x315b78,'hero');player.position.set(12,0,13);scene.add(player);
 
-const npc=new THREE.Group();npc.position.set(-16.6,0,-1.9);npc.rotation.y=Math.PI;scene.add(npc);
+const npc=new THREE.Group();npc.position.set(-5.6,0,-29);npc.rotation.y=Math.PI;scene.add(npc);
 const smithFallback=humanoid(0xb58a43,'npc');npc.add(smithFallback);smithFallback.scale.setScalar(.7);
 function placeForgeModel(encoded,parent,x,y,z,height,angle=0,done){
  try{new THREE.GLTFLoader().load(encoded,g=>{
@@ -304,7 +308,7 @@ function placeForgeModel(encoded,parent,x,y,z,height,angle=0,done){
  },undefined,err=>console.warn('Modelo herrería:',err));}catch(err){console.warn(err);}
 }
 placeForgeModel('models/model-01.glb',npc,0,0,0,1.85,0,()=>npc.remove(smithFallback));
-const forgeArea=new THREE.Group();forgeArea.position.set(-15.5,0,-3.0);forgeArea.scale.setScalar(.7);scene.add(forgeArea);
+const forgeArea=new THREE.Group();forgeArea.position.set(-4.5,0,-30.1);forgeArea.scale.setScalar(.7);scene.add(forgeArea);
 placeForgeModel('models/model-02.glb',forgeArea,-1.6,0,0,0.65);
 placeForgeModel('models/model-03.glb',forgeArea,-1.6,0.65,0,0.45);
 placeForgeModel('models/model-04.glb',forgeArea,1.8,0,-1,2.3);
@@ -349,7 +353,7 @@ function loadOriental(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  const f=(kind==='mill'?14:17)/Math.max(size.x,size.y,size.z);model.scale.multiplyScalar(f);model.position.sub(center.multiplyScalar(f));model.position.y+=size.y*f/2;root.updateMatrixWorld(true);
  if(kind==='mill'){
  const wheel=model.getObjectByName('group36');
- if(wheel){const wb=new THREE.Box3().setFromObject(wheel),wc=wb.getCenter(new THREE.Vector3());const delta=wc.clone().sub(new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3()));root.rotation.y=Math.atan2(delta.z,-delta.x);root.updateMatrixWorld(true);const w=new THREE.Box3().setFromObject(wheel),c=w.getCenter(new THREE.Vector3());root.position.set(-22.8-c.x,0,-28-c.z);root.updateMatrixWorld(true);const wheelVisible=wheel.visible;const wheelParent=wheel.parent;wheelParent.remove(wheel);root.updateMatrixWorld(true);const grounded=new THREE.Box3().setFromObject(model);wheelParent.add(wheel);wheel.visible=wheelVisible;root.position.y-=grounded.min.y;root.updateMatrixWorld(true);setupMillWaterFX(wheel);
+ if(wheel){const wb=new THREE.Box3().setFromObject(wheel),wc=wb.getCenter(new THREE.Vector3());const delta=wc.clone().sub(new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3()));root.rotation.y=Math.atan2(delta.z,-delta.x)-Math.PI/2;root.updateMatrixWorld(true);const w=new THREE.Box3().setFromObject(wheel),c=w.getCenter(new THREE.Vector3());root.position.set(-38-c.x,0,-5-c.z);root.updateMatrixWorld(true);const wheelVisible=wheel.visible;const wheelParent=wheel.parent;wheelParent.remove(wheel);root.updateMatrixWorld(true);const grounded=new THREE.Box3().setFromObject(model);root.position.x+=Math.min(0,-25.65-grounded.max.x);wheelParent.add(wheel);wheel.visible=wheelVisible;root.position.y-=grounded.min.y;root.updateMatrixWorld(true);setupMillWaterFX(wheel);
  // Compute foundation in the mill's own axes, excluding the waterwheel.
  const foundationBounds=new THREE.Box3(),inverseRoot=root.matrixWorld.clone().invert();
  model.traverse(o=>{if(!o.isMesh)return;let n=o;while(n&&n!==model){if(n===wheel)return;n=n.parent;}o.geometry.computeBoundingBox();foundationBounds.union(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverseRoot,o.matrixWorld)));});
@@ -357,10 +361,10 @@ function loadOriental(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  const bottom=foundationBounds.min.y,hw=fs.x*.34,hd=fs.z*.34;
  let floor=Infinity;for(const dx of [-hw,0,hw])for(const dz of [-hd,0,hd]){const pt=root.localToWorld(new THREE.Vector3(fc.x+dx,bottom,fc.z+dz));floor=Math.min(floor,landHeight(pt.x,pt.z)-root.position.y);}
  const depth=Math.max(.22,bottom-floor+.18);const plinth=new THREE.Mesh(new THREE.BoxGeometry(hw*2,depth,hd*2),mats.stone);plinth.position.set(fc.x,bottom-depth/2+.015,fc.z);plinth.receiveShadow=true;root.add(plinth);}
- else root.position.set(-20,0,-28);
+ else root.position.set(-38,0,-12);
  root.updateMatrixWorld(true);const mb=new THREE.Box3().setFromObject(model);const mc=mb.getCenter(new THREE.Vector3()),ms=mb.getSize(new THREE.Vector3());worldColliders.push({type:"rect",x:mc.x,z:mc.z,hx:ms.x*.32,hz:ms.z*.32});
  if(g.animations.length){millMixer=new THREE.AnimationMixer(model);millMixer.clipAction(g.animations[0]).play();}
- }else{root.position.set(10,-0.28,-25);worldColliders.push({type:'rect',x:10,z:-25,hx:size.x*f*.43,hz:size.z*f*.43});}
+ }else{root.rotation.y=Math.PI;root.position.set(-11,-0.28,12);worldColliders.push({type:'rect',x:-11,z:12,hx:size.x*f*.43,hz:size.z*f*.43});}
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(kind==='mill'){o.frustumCulled=false;const fix=m=>{if(!m)return m;const c=m.clone();c.transparent=false;c.opacity=1;c.depthTest=true;c.depthWrite=true;c.side=THREE.DoubleSide;c.needsUpdate=true;return c;};o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material);}}});
 },e=>console.warn('Modelo oriental',e));}
 loadOriental('models/model-27.glb','mill');
@@ -449,7 +453,7 @@ function attachGiantBossModel(group){
  if(idle){idle.setLoop(THREE.LoopRepeat,Infinity);idle.play();}
 }
 
-function safeVillage(x,z){return x>-48&&x<24&&z>-44&&z<34;}
+function safeVillage(x,z){return x>-53&&x<24&&z>-38&&z<24;}
 let mobs=[];for(let i=0;i<15;i++){const type='golem',obj=new THREE.Group();const centers=[[79,-23],[79,-5],[94,-23],[94,-5],[109,-14]],c=centers[Math.floor(i/3)],a=(i%3)*Math.PI*2/3;obj.position.set(c[0]+Math.cos(a)*2.8,0,c[1]+Math.sin(a)*2.8);obj.rotation.y=-Math.PI/2;obj.userData={type,hp:85,max:85,alive:true,cool:1+Math.random(),phase:i,golemLoaded:false};scene.add(obj);mobs.push(obj)}
 loadGolemAssets();
 let boss=null;
@@ -861,7 +865,39 @@ function makeVillager72(name,role,x,z,color,walking=false){
  const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#171d19';ctx.lineWidth=7;ctx.strokeText(name,256,40);ctx.fillStyle='#ffe2a0';ctx.fillText(name,256,40);ctx.font='25px sans-serif';ctx.strokeText(role,256,76);ctx.fillStyle='#ffffff';ctx.fillText(role,256,76);const tex=new THREE.CanvasTexture(c);const label=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:false}));label.renderOrder=10000;label.position.y=2.65;label.scale.set(3.5,.66,1);g.add(label);g.position.set(x,surfaceY(x,z),z);scene.add(g);const v={g,name,role,x,z,walking,limbs,t:0};villagers72.push(v);if(!walking)worldColliders.push({type:'circle',x,z,r:.35});return v;
 }
 const npcModels73=["models/model-31.glb","models/model-32.glb","models/model-33.glb"];
-const mainNPC73=[makeVillager72('Liang','Equipamiento',-5,-9,0x405e83),makeVillager72('Mei','Alquimista',5,-9,0x477b64),makeVillager72('Shen','Misiones',0,8,0x8c5340)];
+const mainNPC73=[makeVillager72('Liang','Equipamiento',-19,-26,0x405e83),makeVillager72('Mei','Alquimista',5,-8,0x477b64),makeVillager72('Shen','Misiones',14,-20,0x8c5340)];
+// Dedicated establishments, preserving original model geometry and materials.
+const npcShops97=[
+ {url:'models/casa%20comerciante.glb',x:-19,z:-31,width:10,height:11,rotation:Math.PI/2},
+ {url:'models/puesto_alquimista_optimizado.glb',x:11,z:-8,width:4.2,height:3.675,rotation:0},
+ {url:'models/casa%20maestro%20misiones.glb',x:14,z:-27,width:11,height:12,rotation:3*Math.PI/2}
+];
+function loadNPCShop97(i){
+ if(i>=npcShops97.length)return;
+ const spec=npcShops97[i],v=mainNPC73[i];
+ parseEmbeddedGLB(spec.url,g=>{
+  try{
+   const root=new THREE.Group(),pivot=new THREE.Group(),model=g.scene;root.add(pivot);pivot.add(model);
+   root.updateMatrixWorld(true);
+   if(i===1){
+    const all=new THREE.Box3().setFromObject(model),as=all.getSize(new THREE.Vector3()),remove=[];
+    model.traverse(o=>{if(!o.isMesh)return;const bb=new THREE.Box3().setFromObject(o),ss=bb.getSize(new THREE.Vector3());if(ss.x>as.x*.55&&ss.z>as.z*.55&&ss.y<as.y*.12&&bb.min.y<all.min.y+as.y*.15)remove.push(o);});
+    for(const o of remove)o.removeFromParent();
+   }
+   const b=new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+   if(![sz.x,sz.y,sz.z].every(n=>Number.isFinite(n)&&n>0))throw Error('Invalid shop bounds');
+   const f=Math.min(spec.width/Math.max(sz.x,sz.z),spec.height/sz.y);
+   pivot.scale.setScalar(f);pivot.position.set(-c.x*f,-b.min.y*f,-c.z*f);
+   root.rotation.y=spec.rotation;root.position.set(spec.x,surfaceY(spec.x,spec.z)-.04,spec.z);
+   model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=true;}});
+   scene.add(root);root.updateMatrixWorld(true);
+   const wb=new THREE.Box3().setFromObject(root),ws=wb.getSize(new THREE.Vector3()),wc=wb.getCenter(new THREE.Vector3());
+   worldColliders.push({type:'rect',x:wc.x,z:wc.z,hx:ws.x*.43,hz:ws.z*(i===0?.32:.43)});const front=i===1?-1:1;v.x=wc.x+(i===0?1.8:0);v.z=wc.z+front*ws.z*(i===0?.53:i===1?.36:.60)-(i===0?1.65:0);v.g.position.set(v.x,surfaceY(v.x,v.z),v.z);
+  }catch(e){console.warn('Establecimiento NPC',spec.url,e);}
+  loadNPCShop97(i+1);
+ },e=>{console.warn('Establecimiento NPC',spec.url,e);loadNPCShop97(i+1);});
+}
+loadNPCShop97(0);
 // LXXIV: measure the actual posed vertices, not the unskinned geometry bounds.
 function shenVisibleBounds74(root){
  root.updateMatrixWorld(true);
@@ -879,7 +915,7 @@ function shenVisibleBounds74(root){
  });
  return bounds.isEmpty()?new THREE.Box3().setFromObject(root):bounds;
 }
-function loadNPC73(i){if(i>=mainNPC73.length)return;const v=mainNPC73[i];parseEmbeddedGLB(npcModels73[i],gl=>{try{const model=gl.scene;model.updateMatrixWorld(true);const b=i===2?shenVisibleBounds74(model):new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(!Number.isFinite(sz.y)||sz.y<=0)throw Error('NPC bounds');const f=(i===2?1.72:1.85)/sz.y;const holder=new THREE.Group();holder.add(model);holder.scale.setScalar(f);holder.position.set(-c.x*f,-b.min.y*f,-c.z*f);model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=i===2;}});for(const child of [...v.g.children])if(!child.isSprite)v.g.remove(child);v.g.add(holder);v.g.rotation.y=i===2?Math.PI:0;if(i===2){v.g.position.y=surfaceY(v.x,v.z);for(const child of v.g.children)if(child.isSprite)child.position.y=2.04;}}catch(e){console.warn('NPC fallback',e);}loadNPC73(i+1);},e=>{console.warn('NPC fallback',e);loadNPC73(i+1);});}loadNPC73(0);
+function loadNPC73(i){if(i>=mainNPC73.length)return;const v=mainNPC73[i];parseEmbeddedGLB(npcModels73[i],gl=>{try{const model=gl.scene;model.updateMatrixWorld(true);const b=i===2?shenVisibleBounds74(model):new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(!Number.isFinite(sz.y)||sz.y<=0)throw Error('NPC bounds');const f=(i===2?1.72:1.85)/sz.y;const holder=new THREE.Group();holder.add(model);holder.scale.setScalar(f);holder.position.set(-c.x*f,-b.min.y*f,-c.z*f);model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=i===2;}});for(const child of [...v.g.children])if(!child.isSprite)v.g.remove(child);v.g.add(holder);v.g.rotation.y=i===1?Math.PI:i===2?3*Math.PI/2:0;if(i===2){v.g.position.y=surfaceY(v.x,v.z);for(const child of v.g.children)if(child.isSprite)child.position.y=2.04;}}catch(e){console.warn('NPC fallback',e);}loadNPC73(i+1);},e=>{console.warn('NPC fallback',e);loadNPC73(i+1);});}loadNPC73(0);
 
 const stock72=[{name:'Espada de la aldea',icon:'⚔️',slot:'weapon',attack:8,price:100},{name:'Casco de viajero',icon:'🪖',slot:'helmet',defense:2,hp:10,price:65},{name:'Túnica reforzada',icon:'🛡️',slot:'chest',defense:4,hp:20,price:120},{name:'Botas de viajero',icon:'🥾',slot:'boots',defense:2,hp:8,price:55}];
 let near72=null;
@@ -894,9 +930,9 @@ function updateVillagers72(dt){near72=null;let best=3.8;for(const v of villagers
 
 let mapBase71=null;
 function drawMap71(){const c=document.getElementById('worldMap71');if(!c)return;const ctx=c.getContext('2d'),N=540,k=N/260,X=x=>(x+95)*k,Z=z=>(z+130)*k;
-if(!mapBase71){mapBase71=document.createElement('canvas');mapBase71.width=mapBase71.height=N;const b=mapBase71.getContext('2d');for(let j=0;j<N;j+=3)for(let i=0;i<N;i+=3){const x=i/k-95,z=j/k-130,h=landHeight(x,z),r=rockMask68(x,z),shade=Math.max(-20,Math.min(25,(landHeight(x-1,z-1)-h)*12));b.fillStyle=lakeDistance(x,z)<0?'#377d8c':`rgb(${Math.round(65+75*r+shade)},${Math.round(112-15*r+shade)},${Math.round(53+40*r+shade)})`;b.fillRect(i,j,3,3);}b.strokeStyle='#c9ac79';b.lineWidth=9;b.beginPath();for(let i=0;i<=100;i++){const p=pathCurve.getPoint(i/100);i?b.lineTo(X(p.x),Z(p.z)):b.moveTo(X(p.x),Z(p.z));}b.stroke();for(const t of forestSites){b.fillStyle=t===forestSites[0]?'#e98a36':'#d99ab9';b.beginPath();b.arc(X(t.x),Z(t.z),4,0,Math.PI*2);b.fill();}b.strokeStyle='#d5c7aa';b.lineWidth=4;for(const [x,z,u,v] of villageWalls71){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}}
+if(!mapBase71){mapBase71=document.createElement('canvas');mapBase71.width=mapBase71.height=N;const b=mapBase71.getContext('2d');for(let j=0;j<N;j+=3)for(let i=0;i<N;i+=3){const x=i/k-95,z=j/k-130,h=landHeight(x,z),r=rockMask68(x,z),shade=Math.max(-20,Math.min(25,(landHeight(x-1,z-1)-h)*12));b.fillStyle=lakeDistance(x,z)<0?'#377d8c':`rgb(${Math.round(65+75*r+shade)},${Math.round(112-15*r+shade)},${Math.round(53+40*r+shade)})`;b.fillRect(i,j,3,3);}b.strokeStyle='#c9ac79';b.lineWidth=9;for(const [x,z,u,v] of villageRoads98){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}for(const t of forestSites){b.fillStyle=t===forestSites[0]?'#e98a36':'#d99ab9';b.beginPath();b.arc(X(t.x),Z(t.z),4,0,Math.PI*2);b.fill();}b.strokeStyle='#d5c7aa';b.lineWidth=4;for(const [x,z,u,v] of villageWalls71){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}}
 ctx.drawImage(mapBase71,0,0);function mark(x,z,color,label){ctx.fillStyle=color;ctx.beginPath();ctx.arc(X(x),Z(z),5,0,Math.PI*2);ctx.fill();if(label){ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#15211b';ctx.lineWidth=3;ctx.strokeText(label,X(x),Z(z)-9);ctx.fillStyle='#fff4d7';ctx.fillText(label,X(x),Z(z)-9);}}
-mark(10,-25,'#e8c184','Casa oriental');mark(-22.8,-28,'#e8c184','Molino');mark(-34,-28,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Herrería');mark(123,-14,'#c7a2ef','Entrada del jefe');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:136,boss?boss.position.z:-14,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
+mark(-11,12,'#e8c184','Casa oriental');mark(-38,-12,'#e8c184','Molino');mark(-38,-12,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Herrería');mark(123,-14,'#c7a2ef','Entrada del jefe');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:136,boss?boss.position.z:-14,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
 
 function openPanel(type){let s='';ensureEquipment();if(type==='hero')s=`<h2>Héroe · Nivel ${p.lvl}</h2><p>PV ${Math.ceil(p.hp)}/${p.maxHp} · Maná ${Math.ceil(p.mp)}/${p.maxMp} · Energía ${Math.round(energy76)}/100 · EXP ${p.xp}/${p.next} · Ataque ${p.damage} · Defensa ${p.defense||0}</p><p>Puntos de mejora: ${p.skillPoints}</p><h3>Habilidades · Rango ${skillRank76()}</h3>${skills76.map(a=>`<p>${a.name} · ${a.cost} maná · ${a.cd}s</p>`).join('')}<h3>Equipamiento</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<button onclick="upgrade()">Mejorar ataque (+5)</button>`;if(type==='bag'){const items=(p.inventory||[]);s=`<h2>Bolsa</h2><p>🧪 Pociones: ${p.pots}</p><p>🪙 Monedas: ${p.gold}</p><h3>Equipamiento actual</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<h3>Objetos</h3>${items.length?items.map(x=>`<p>${x.icon} ${x.name} <span style="color:#d7bd7a">(${x.rarity})</span> ×${x.qty}${x.kind==='equipment'?` · <button onclick="equipItem('${x.name.replace(/'/g,"\\'")}')">Equipar</button>`:''}</p>`).join(''):'<p>Aún no has conseguido objetos. Derrota monstruos para conseguir botín.</p>'}`;}if(type==='smith')s=openSmith();if(type.startsWith('npc72:'))s=panel72(type.slice(6));if(type==='map')s=`<h2>Mapa del mundo</h2><canvas id="worldMap71" width="540" height="540" style="width:100%;height:auto;display:block;border:1px solid #b68b45;border-radius:6px"></canvas><p>⚪ Tú · 🟠 Monstruos · 🟣 Jefe · 🟡 Edificios</p>`;document.getElementById('modalContent').innerHTML=s;document.getElementById('modal').style.display='flex';if(type==='map')drawMap71()}
 function closePanel(){document.getElementById('modal').style.display='none'}
@@ -1091,7 +1127,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
   }
   document.getElementById('bosshp').style.width=Math.max(0,boss.userData.hp/boss.userData.max*100)+'%';
  }
- if(p.hp<=0){p.hp=p.maxHp;p.mp=p.maxMp;p.gold=Math.max(0,p.gold-15);player.position.set(0,0,0);msg('Has regresado a la aldea');hud()}
+ if(p.hp<=0){p.hp=p.maxHp;p.mp=p.maxMp;p.gold=Math.max(0,p.gold-15);player.position.set(12,0,13);msg('Has regresado a la aldea');hud()}
  for(const m of mobs)if(m.userData.alive)m.position.y=surfaceY(m.position.x,m.position.z);if(boss&&boss.userData.alive)boss.position.y=surfaceY(boss.position.x,boss.position.z);if(kills>=7&&!boss)spawnBoss();
  if(target&&!target.userData.alive)target=null;
  const desired=new THREE.Vector3(player.position.x+Math.sin(camYaw)*camDistance*Math.cos(camPitch),player.position.y+1.8+camDistance*Math.sin(camPitch),player.position.z+Math.cos(camYaw)*camDistance*Math.cos(camPitch));
@@ -1115,7 +1151,7 @@ function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  for(const [mat,geos] of buckets){const count=geos.reduce((n,g)=>n+g.attributes.position.count,0);const pos=new Float32Array(count*3),nor=new Float32Array(count*3),uv=new Float32Array(count*2);let off=0;
  for(const geo of geos){const a=geo.attributes.position,b=geo.attributes.normal,c=geo.attributes.uv;for(let i=0;i<a.count;i++){const j=off+i;pos.set([(a.getX(i)-center.x)/size.y,(a.getY(i)-bounds.min.y)/size.y,(a.getZ(i)-center.z)/size.y],j*3);nor.set([b.getX(i),b.getY(i),b.getZ(i)],j*3);if(c)uv.set([c.getX(i),c.getY(i)],j*2);}off+=a.count;geo.dispose();}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.computeBoundingSphere();
- const mesh=new THREE.InstancedMesh(geo,mat,sites.length);const dummy=new THREE.Object3D();sites.forEach((v,i)=>{dummy.position.set(v.x,surfaceY(v.x,v.z)-(kind===0?1.05:.2),v.z);dummy.rotation.y=i*2.399;dummy.scale.setScalar(v.s*(kind===0?7.2:10.0));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=!mobileQuality;mesh.receiveShadow=!mobileQuality;group.add(mesh);
+ const mesh=new THREE.InstancedMesh(geo,mat,sites.length);const dummy=new THREE.Object3D();sites.forEach((v,i)=>{dummy.position.set(v.x,surfaceY(v.x,v.z)-(kind===0?1.7:.2),v.z);dummy.rotation.y=i*2.399;dummy.scale.setScalar(v.s*(kind===0?7.2:10.0));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=!mobileQuality;mesh.receiveShadow=!mobileQuality;group.add(mesh);
  }if(!group.children.length)throw Error('Árbol sin mallas');scene.add(group);sites.forEach(v=>scene.remove(v.g));
  }catch(e){console.warn('Bosque: se mantienen árboles provisionales',e);}
  },e=>console.warn('No se pudo cargar árbol',e));}
@@ -1131,9 +1167,10 @@ installForest("models/model-35.glb",1);
    const roadSamples=pathCurve.getPoints(180);
    let seed=8126;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
    const sites=[];const centers=[[-52,-15],[-52,15],[-45,42],[-24,45],[0,45],[21,43],[35,26],[43,-35],[55,5],[63,-33],[-10,-48],[18,-48],[35,-48],[-55,-48],[0,8],[8,0],[20,-5],[32,-5],[45,-5],[55,-23],[65,-5],[80,-25],[95,-4],[110,-25]];
+   centers.push([-46,-31],[-35,-32],[-28,-32],[-12,-34],[5,-34],[20,-34],[-46,17],[-36,17],[-24,19],[0,19],[12,19],[20,12],[19,1],[-7,-14],[-16,-14],[-31,-1],[-47,-2]);
    for(const [cx,cz] of centers){for(let i=0;i<(mobileQuality?15:30);i++){
     const x=cx+(rnd()-.5)*9,z=cz+(rnd()-.5)*9;
-    if(lakeDistance(x,z)<2.5||surfaceY(x,z)>9||roadSamples.some(p=>Math.hypot(p.x-x,p.z-z)<4))continue;
+    if((x> -55&&x<26&&z> -40&&z<26&&(x< -51||x>22||z< -36||z>22))||(Math.hypot(x-11,z+8)<4)||(Math.hypot(x-14,z+20)<4)||(Math.hypot(x+17,z+26)<4)||(Math.hypot(x+5,z+29)<4)||(x>-32&&x< -6&&z>3&&z<22)||(x>-25&&x<22&&z>-37&&z< -25)||(x>0&&x<10&&z>-8&&z<3)||Math.hypot(x+11.5,z+14)<4||lakeDistance(x,z)<2.5||surfaceY(x,z)>9||roadSamples.some(p=>Math.hypot(p.x-x,p.z-z)<4))continue;
     if(x>70&&z>-40&&z<14)continue;
     if(worldColliders.some(o=>o.type==='circle'?Math.hypot(x-o.x,z-o.z)<o.r+1:Math.abs(x-o.x)<o.hx+1&&Math.abs(z-o.z)<o.hz+1))continue;
     if(sites.some(p=>Math.hypot(p.x-x,p.z-z)<1.1))continue;
@@ -1161,7 +1198,7 @@ installForest("models/model-35.glb",1);
    g.scene.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m&&m.map&&m.name==='Material'&&!m.transparent&&m.alphaTest===0)base=m;});
    if(!base){console.warn('RealGrass: no opaque ground texture found');return;}
    const tex=base.map.clone();tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(65,65);tex.offset.set(0,0);tex.rotation=0;tex.anisotropy=Math.min(mobileQuality?4:8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;
-   ground.material.map=tex;ground.material.needsUpdate=true;
+   ground.material.map=tex;ground.material.color.setRGB(.86,1,.78);ground.material.bumpMap=tex;ground.material.bumpScale=mobileQuality?.035:.065;ground.material.roughness=1;ground.material.needsUpdate=true;
   },e=>console.warn('RealGrass: previous terrain retained',e));
  }
  installRealGrass82();
