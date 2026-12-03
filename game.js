@@ -174,23 +174,37 @@ for(const [x,z,k] of [[-65,-34,1.25],[-64,-12,1.4],[-65,13,1.3],[-62,40,1.45],[-
 const villageWalls71=[];
 const hutSite82={x:-12,z:-5};
 parseEmbeddedGLB('models/anglesey_hut_circle.glb',g=>{
- // The scan has a tilted, inverted Sketchfab root. Work in its original mesh coordinates.
- const pivot=new THREE.Group();
- g.scene.traverse(o=>{if(o.isMesh&&o.geometry){const m=new THREE.Mesh(o.geometry.clone(),o.material);pivot.add(m);}});
- const bounds=new THREE.Box3().setFromObject(pivot),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+ // Preserve the authored scene hierarchy, transforms, UVs and proportions.
+ const pivot=new THREE.Group(),model=g.scene; pivot.add(model);
+ pivot.updateMatrixWorld(true);
+ let bounds=new THREE.Box3().setFromObject(pivot),size=bounds.getSize(new THREE.Vector3());
  if(![size.x,size.y,size.z].every(v=>Number.isFinite(v)&&v>0))return;
- const sx=112/size.x,sz=120/size.z,sy=3.2/size.y;
- for(const mesh of pivot.children){
-  const pos=mesh.geometry.attributes.position;
-  for(let i=0;i<pos.count;i++){
-   const x=hutSite82.x+(pos.getX(i)-center.x)*sx;
-   const z=hutSite82.z+(pos.getZ(i)-center.z)*sz;
-   const y=(pos.getY(i)-bounds.min.y)*sy+surfaceY(x,z)-.08;
-   pos.setXYZ(i,x,y,z);
-  }
-  pos.needsUpdate=true;mesh.geometry.computeVertexNormals();mesh.geometry.computeBoundingBox();mesh.geometry.computeBoundingSphere();
-  mesh.castShadow=!mobileQuality;mesh.receiveShadow=true;
+ // A scan exported with Z or X up needs a rigid rotation, never vertex stretching.
+ if(size.z<size.y*.45&&size.z<size.x*.45)model.rotation.x-=Math.PI/2;
+ else if(size.x<size.y*.45&&size.x<size.z*.45)model.rotation.z+=Math.PI/2;
+ pivot.updateMatrixWorld(true);
+ bounds=new THREE.Box3().setFromObject(pivot);size=bounds.getSize(new THREE.Vector3());
+ const center=bounds.getCenter(new THREE.Vector3());
+ const f=Math.min(100/size.x,106/size.z);
+ pivot.scale.setScalar(f);
+ pivot.position.set(hutSite82.x-center.x*f,-bounds.min.y*f,hutSite82.z-center.z*f);
+ pivot.updateMatrixWorld(true);
+ // Find the actual scan floor rather than placing its lowest stray vertex at ground level.
+ const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0),samples=[];
+ const worldBounds=new THREE.Box3().setFromObject(pivot);
+ for(let ix=-4;ix<=4;ix++)for(let iz=-4;iz<=4;iz++){
+  const x=hutSite82.x+ix*size.x*f/12,z=hutSite82.z+iz*size.z*f/12;
+  if(lakeDistance(x,z)<2)continue;
+  ray.set(new THREE.Vector3(x,worldBounds.max.y+2,z),down);
+  const hits=ray.intersectObject(pivot,true);
+  if(hits.length)samples.push(hits[0].point.y);
  }
+ samples.sort((a,b)=>a-b);
+ const floor=samples.length?samples[Math.floor(samples.length*.55)]:worldBounds.min.y;
+ // Existing playable ground remains continuous; recess the scan floor to avoid a floating sheet.
+ pivot.position.y-=floor+.12;
+ pivot.updateMatrixWorld(true);
+ model.traverse(o=>{if(!o.isMesh)return;o.castShadow=!mobileQuality;o.receiveShadow=true;});
  scene.add(pivot);
 },err=>console.warn('Modelo poblado:',err));
 
