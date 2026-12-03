@@ -109,7 +109,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,stone68,blend68);`);};
 // Decorative outcrops on the outer slopes, away from village and lake.
 const rg68=new THREE.IcosahedronGeometry(1,1);const rp68=rg68.attributes.position;for(let i=0;i<rp68.count;i++){const x=rp68.getX(i),y=rp68.getY(i),z=rp68.getZ(i);const k=1+.13*Math.sin(x*13+y*9+z*17);rp68.setXYZ(i,x*k,y*k,z*k);}rg68.computeVertexNormals();const rb68=new THREE.InstancedMesh(rg68,new THREE.MeshStandardMaterial({color:0xffffff,map:rock67,roughness:1,flatShading:true}),mobileQuality?38:85);const ro68=new THREE.Object3D();let rn68=0;for(let j=0;j<1800&&rn68<rb68.count;j++){const a=rand67()*Math.PI*2,r=72+rand67()*44,x=Math.cos(a)*r,z=Math.sin(a)*r;if(lakeDistance(x,z)<8||rockMask68(x,z)<.42)continue;const size=.7+rand67()*2.2;ro68.position.set(x,landHeight(x,z)+size*.15,z);ro68.rotation.set(rand67()*.5,rand67()*6.28,rand67()*.5);ro68.scale.set(size*(1+rand67()*.6),size*.75,size);ro68.updateMatrix();rb68.setMatrixAt(rn68++,ro68.matrix);}rb68.count=rn68;scene.add(rb68);
 // Small instanced meadow tufts, kept away from village and water.
-const tuftGeo=new THREE.ConeGeometry(.15,.55,3);const tuftMat=new THREE.MeshStandardMaterial({color:0x567d32,roughness:1});const tufts=new THREE.InstancedMesh(tuftGeo,tuftMat,mobileQuality?450:1300);const td=new THREE.Object3D();let ti=0;for(let j=0;j<6000&&ti<tufts.count;j++){const x=(rand67()-.5)*150,z=(rand67()-.5)*150;if(Math.hypot(x,z)<43||lakeDistance(x,z)<3||rockMask68(x,z)>.45)continue;td.position.set(x,surfaceY(x,z)+.18,z);td.rotation.y=rand67()*6.28;td.scale.set(.7+rand67(),.5+rand67(),.7+rand67());td.updateMatrix();tufts.setMatrixAt(ti++,td.matrix);}tufts.count=ti;scene.add(tufts);
+// LXXXI: remove provisional cone vegetation until decorative assets are installed.
 
 // Grass variation patches and a winding earth path.
 for(let i=0;i<0;i++){const x=(Math.sin(i*91.7)*.5+.5)*150-75,z=(Math.cos(i*37.2)*.5+.5)*150-75;if(Math.hypot(x+34,z+28)<13.5)continue;const patch=new THREE.Mesh(new THREE.CircleGeometry(THREE.MathUtils.randFloat(1.2,2.5),18),mats.grass[i%4]);patch.rotation.x=-Math.PI/2;patch.position.set(x,.008,z);patch.receiveShadow=true;scene.add(patch);}
@@ -381,13 +381,13 @@ function attachGiantBossModel(group){
 }
 
 function safeVillage(x,z){return x>-48&&x<24&&z>-44&&z<34;}
-let mobs=[];for(let i=0;i<15;i++){const type='golem',obj=new THREE.Group();const centers=[[79,-23],[79,-5],[94,-23],[94,-5],[109,-14]],c=centers[Math.floor(i/3)],a=(i%3)*Math.PI*2/3;obj.position.set(c[0]+Math.cos(a)*2.8,0,c[1]+Math.sin(a)*2.8);obj.userData={type,hp:85,max:85,alive:true,cool:1+Math.random(),phase:i,golemLoaded:false};scene.add(obj);mobs.push(obj)}
+let mobs=[];for(let i=0;i<15;i++){const type='golem',obj=new THREE.Group();const centers=[[79,-23],[79,-5],[94,-23],[94,-5],[109,-14]],c=centers[Math.floor(i/3)],a=(i%3)*Math.PI*2/3;obj.position.set(c[0]+Math.cos(a)*2.8,0,c[1]+Math.sin(a)*2.8);obj.rotation.y=-Math.PI/2;obj.userData={type,hp:85,max:85,alive:true,cool:1+Math.random(),phase:i,golemLoaded:false};scene.add(obj);mobs.push(obj)}
 loadGolemAssets();
 let boss=null;
 function spawnBoss(){
  if(boss)return;
  boss=new THREE.Group();
- boss.position.set(136,0,-14);
+ boss.position.set(136,0,-14);boss.rotation.y=-Math.PI/2;
  boss.userData={hp:1800,max:1800,cool:1.2,alive:true,isGiantBoss:true,giantAttackPulse:0,giantAnimTime:0};
  scene.add(boss);
  if(giantGolemTemplate)attachGiantBossModel(boss);
