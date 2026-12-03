@@ -861,7 +861,33 @@ function makeVillager72(name,role,x,z,color,walking=false){
  const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#171d19';ctx.lineWidth=7;ctx.strokeText(name,256,40);ctx.fillStyle='#ffe2a0';ctx.fillText(name,256,40);ctx.font='25px sans-serif';ctx.strokeText(role,256,76);ctx.fillStyle='#ffffff';ctx.fillText(role,256,76);const tex=new THREE.CanvasTexture(c);const label=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:false}));label.renderOrder=10000;label.position.y=2.65;label.scale.set(3.5,.66,1);g.add(label);g.position.set(x,surfaceY(x,z),z);scene.add(g);const v={g,name,role,x,z,walking,limbs,t:0};villagers72.push(v);if(!walking)worldColliders.push({type:'circle',x,z,r:.35});return v;
 }
 const npcModels73=["models/model-31.glb","models/model-32.glb","models/model-33.glb"];
-const mainNPC73=[makeVillager72('Liang','Equipamiento',-5,-9,0x405e83),makeVillager72('Mei','Alquimista',5,-9,0x477b64),makeVillager72('Shen','Misiones',0,8,0x8c5340)];
+const mainNPC73=[makeVillager72('Liang','Equipamiento',-10,-2,0x405e83),makeVillager72('Mei','Alquimista',3,4,0x477b64),makeVillager72('Shen','Misiones',-11,17,0x8c5340)];
+// Dedicated establishments, preserving original model geometry and materials.
+const npcShops97=[
+ {url:'models/casa%20comerciante.glb',x:-10,z:-10,width:10,height:11,rotation:0},
+ {url:'models/puesto_alquimista_optimizado.glb',x:3,z:11,width:8,height:7,rotation:Math.PI},
+ {url:'models/casa%20maestro%20misiones.glb',x:-11,z:25,width:11,height:12,rotation:Math.PI}
+];
+function loadNPCShop97(i){
+ if(i>=npcShops97.length)return;
+ const spec=npcShops97[i],v=mainNPC73[i];
+ parseEmbeddedGLB(spec.url,g=>{
+  try{
+   const root=new THREE.Group(),pivot=new THREE.Group(),model=g.scene;root.add(pivot);pivot.add(model);
+   root.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+   if(![sz.x,sz.y,sz.z].every(n=>Number.isFinite(n)&&n>0))throw Error('Invalid shop bounds');
+   const f=Math.min(spec.width/Math.max(sz.x,sz.z),spec.height/sz.y);
+   pivot.scale.setScalar(f);pivot.position.set(-c.x*f,-b.min.y*f,-c.z*f);
+   root.rotation.y=spec.rotation;root.position.set(spec.x,surfaceY(spec.x,spec.z)-.04,spec.z);
+   model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=true;}});
+   scene.add(root);root.updateMatrixWorld(true);
+   const wb=new THREE.Box3().setFromObject(root),ws=wb.getSize(new THREE.Vector3()),wc=wb.getCenter(new THREE.Vector3());
+   worldColliders.push({type:'rect',x:wc.x,z:wc.z,hx:ws.x*.48,hz:ws.z*.48});
+  }catch(e){console.warn('Establecimiento NPC',spec.url,e);}
+  loadNPCShop97(i+1);
+ },e=>{console.warn('Establecimiento NPC',spec.url,e);loadNPCShop97(i+1);});
+}
+loadNPCShop97(0);
 // LXXIV: measure the actual posed vertices, not the unskinned geometry bounds.
 function shenVisibleBounds74(root){
  root.updateMatrixWorld(true);
@@ -879,7 +905,7 @@ function shenVisibleBounds74(root){
  });
  return bounds.isEmpty()?new THREE.Box3().setFromObject(root):bounds;
 }
-function loadNPC73(i){if(i>=mainNPC73.length)return;const v=mainNPC73[i];parseEmbeddedGLB(npcModels73[i],gl=>{try{const model=gl.scene;model.updateMatrixWorld(true);const b=i===2?shenVisibleBounds74(model):new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(!Number.isFinite(sz.y)||sz.y<=0)throw Error('NPC bounds');const f=(i===2?1.72:1.85)/sz.y;const holder=new THREE.Group();holder.add(model);holder.scale.setScalar(f);holder.position.set(-c.x*f,-b.min.y*f,-c.z*f);model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=i===2;}});for(const child of [...v.g.children])if(!child.isSprite)v.g.remove(child);v.g.add(holder);v.g.rotation.y=i===2?Math.PI:0;if(i===2){v.g.position.y=surfaceY(v.x,v.z);for(const child of v.g.children)if(child.isSprite)child.position.y=2.04;}}catch(e){console.warn('NPC fallback',e);}loadNPC73(i+1);},e=>{console.warn('NPC fallback',e);loadNPC73(i+1);});}loadNPC73(0);
+function loadNPC73(i){if(i>=mainNPC73.length)return;const v=mainNPC73[i];parseEmbeddedGLB(npcModels73[i],gl=>{try{const model=gl.scene;model.updateMatrixWorld(true);const b=i===2?shenVisibleBounds74(model):new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(!Number.isFinite(sz.y)||sz.y<=0)throw Error('NPC bounds');const f=(i===2?1.72:1.85)/sz.y;const holder=new THREE.Group();holder.add(model);holder.scale.setScalar(f);holder.position.set(-c.x*f,-b.min.y*f,-c.z*f);model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=i===2;}});for(const child of [...v.g.children])if(!child.isSprite)v.g.remove(child);v.g.add(holder);v.g.rotation.y=i===0?0:Math.PI;if(i===2){v.g.position.y=surfaceY(v.x,v.z);for(const child of v.g.children)if(child.isSprite)child.position.y=2.04;}}catch(e){console.warn('NPC fallback',e);}loadNPC73(i+1);},e=>{console.warn('NPC fallback',e);loadNPC73(i+1);});}loadNPC73(0);
 
 const stock72=[{name:'Espada de la aldea',icon:'⚔️',slot:'weapon',attack:8,price:100},{name:'Casco de viajero',icon:'🪖',slot:'helmet',defense:2,hp:10,price:65},{name:'Túnica reforzada',icon:'🛡️',slot:'chest',defense:4,hp:20,price:120},{name:'Botas de viajero',icon:'🥾',slot:'boots',defense:2,hp:8,price:55}];
 let near72=null;
