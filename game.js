@@ -1202,6 +1202,39 @@ installForest("models/model-35.glb",1);
   },e=>console.warn('RealGrass: previous terrain retained',e));
  }
  installRealGrass82();
+ // Blend selected grassy areas into the existing terrain, without adding raised surfaces.
+ parseEmbeddedGLB('models/cesped%20terreno.glb',g=>{
+  let best=null,score=-1;
+  g.scene.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material])){
+   if(!m||!m.map||m.transparent||m.alphaTest>0)continue;
+   const name=(o.name+' '+m.name).toLowerCase(),rank=(/ground|terrain|cesped|grass|suelo/.test(name)?10:0)+(m.map.image?.width||0)/4096;
+   if(rank>score){best=m;score=rank;}
+  }});
+  if(!best){console.warn('Césped adicional: no se encontró textura opaca');return;}
+  const extra=best.map.clone();extra.wrapS=extra.wrapT=THREE.RepeatWrapping;extra.repeat.set(1,1);extra.anisotropy=Math.min(mobileQuality?4:8,renderer.capabilities.getMaxAnisotropy());extra.needsUpdate=true;
+  const mat=ground.material,previous=mat.onBeforeCompile;
+  mat.onBeforeCompile=function(shader,renderer){
+   previous.call(this,shader,renderer);
+   shader.uniforms.villageGrass109={value:extra};
+   shader.vertexShader='varying vec2 villageGround109;\n'+shader.vertexShader;
+   shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvillageGround109=vec2(position.x,-position.y);');
+   shader.fragmentShader='uniform sampler2D villageGrass109;\nvarying vec2 villageGround109;\n'+shader.fragmentShader;
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    vec2 p109=villageGround109;
+    float n109=sin(p109.x*.71)*sin(p109.y*.53)+.4*sin(p109.x*1.7+p109.y*.9);
+    float mask109=0.;
+    mask109=max(mask109,1.-smoothstep(3.,10.,length(p109-vec2(-11.5,-14.))+n109*1.8));
+    mask109=max(mask109,1.-smoothstep(3.,10.,length(p109-vec2(-43.,-24.))+n109*2.));
+    mask109=max(mask109,1.-smoothstep(3.,10.,length(p109-vec2(-42.,7.))+n109*2.));
+    mask109=max(mask109,1.-smoothstep(4.,12.,length(p109-vec2(12.,12.))+n109*2.));
+    mask109=max(mask109,1.-smoothstep(3.,9.,length(p109-vec2(-32.,19.))+n109*2.));
+    vec4 new109=texture2D(villageGrass109,p109*.24);
+    diffuseColor.rgb=mix(diffuseColor.rgb,new109.rgb*vec3(.86,1.,.78),mask109*.85);
+   `);
+  };
+  mat.customProgramCacheKey=()=> 'village-grass-blend-109';mat.needsUpdate=true;
+ },e=>console.warn('Césped adicional no disponible; terreno original conservado',e));
+
 
 requestAnimationFrame(loop);
 } catch(err) {
