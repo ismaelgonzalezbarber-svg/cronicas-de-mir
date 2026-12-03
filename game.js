@@ -171,7 +171,7 @@ tree(-30,13,2.0);
 for(const [x,z,k] of [[-65,-34,1.25],[-64,-12,1.4],[-65,13,1.3],[-62,40,1.45],[-38,49,1.3],[-14,52,1.4],[10,51,1.25],[33,55,1.35],[-38,-59,1.3],[-13,-58,1.4],[13,-59,1.25],[38,-57,1.35]])tree(x,z,k);
 
 // Open village: no perimeter meshes or invisible wall colliders.
-const villageWalls71=[[-51,-46,27,-46],[-51,-46,-51,37],[-51,37,27,37],[27,-46,27,-18],[27,-10,27,37]];
+const villageWalls71=[[-51,-46,24,-46],[-51,-46,-51,37],[-51,37,24,37],[24,-46,24,-18],[24,-10,24,37]];
 parseEmbeddedGLB('models/stone_wall.glb',g=>{
  const source=new THREE.Group();source.add(g.scene);source.updateMatrixWorld(true);
  let bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3());
@@ -196,7 +196,7 @@ parseEmbeddedGLB('models/stone_wall.glb',g=>{
  const stoneMap=new THREE.CanvasTexture(stoneCanvas);stoneMap.wrapS=stoneMap.wrapT=THREE.RepeatWrapping;stoneMap.encoding=THREE.LinearEncoding;stoneMap.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  for(const [x,z,u,v] of villageWalls71){
   const length=Math.hypot(u-x,v-z),horizontal=z===v,extra=thick*.5;
-  const startExtra=(x===27&&z===-10)?0:extra,endExtra=(u===27&&v===-18)?0:extra;
+  const startExtra=(x===24&&z===-10)?0:extra,endExtra=(u===24&&v===-18)?0:extra;
   const span=length+startExtra+endExtra,dx=(u-x)/length,dz=(v-z)/length;
   const cx=(x+u)/2+dx*(endExtra-startExtra)/2,cz=(z+v)/2+dz*(endExtra-startExtra)/2;
   const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95});
@@ -213,7 +213,15 @@ parseEmbeddedGLB('models/stone_wall.glb',g=>{
 },err=>console.warn('Muralla de piedra:',err));
 
 // Village boundary marker beside the existing road.
-const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=256;const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='#503821';signCtx.fillRect(0,0,512,256);signCtx.strokeStyle='#c9a76b';signCtx.lineWidth=12;signCtx.strokeRect(12,12,488,232);signCtx.fillStyle='#fff0cc';signCtx.textAlign='center';signCtx.font='bold 38px sans-serif';signCtx.fillText('ALDEA ORIENTAL',256,88);signCtx.font='30px sans-serif';signCtx.fillText('← Aldea segura',256,140);signCtx.fillText('Tierras salvajes →',256,195);const signTex=new THREE.CanvasTexture(signCanvas);const signMat=new THREE.MeshBasicMaterial({map:signTex,side:THREE.DoubleSide});const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.8,1.9),signMat);sign.position.set(23,2.6,-18.5);sign.rotation.y=0;scene.add(sign);box(.18,2.5,.18,mats.wood,21.6,1.25,-18.5);box(.18,2.5,.18,mats.wood,24.4,1.25,-18.5);
+const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=256;const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='#503821';signCtx.fillRect(0,0,512,256);signCtx.strokeStyle='#c9a76b';signCtx.lineWidth=12;signCtx.strokeRect(12,12,488,232);signCtx.fillStyle='#fff0cc';signCtx.textAlign='center';signCtx.font='bold 38px sans-serif';signCtx.fillText('ALDEA ORIENTAL',256,88);signCtx.font='30px sans-serif';signCtx.fillText('← Aldea segura',256,140);signCtx.fillText('Tierras salvajes →',256,195);const signTex=new THREE.CanvasTexture(signCanvas);
+signTex.encoding=THREE.sRGBEncoding;
+const signMat=new THREE.MeshBasicMaterial({map:signTex,side:THREE.FrontSide});
+const sign=new THREE.Group();sign.position.set(28.5,surfaceY(28.5,-19.5),-19.5);scene.add(sign);
+const signFront=new THREE.Mesh(new THREE.PlaneGeometry(3.8,1.9),signMat);signFront.position.set(0,2.6,.035);sign.add(signFront);
+const backCanvas=document.createElement('canvas');backCanvas.width=512;backCanvas.height=256;const bc=backCanvas.getContext('2d');bc.fillStyle='#503821';bc.fillRect(0,0,512,256);bc.strokeStyle='#c9a76b';bc.lineWidth=12;bc.strokeRect(12,12,488,232);bc.fillStyle='#fff0cc';bc.textAlign='center';bc.font='bold 38px sans-serif';bc.fillText('ALDEA ORIENTAL',256,88);bc.font='30px sans-serif';bc.fillText('Aldea segura →',256,140);bc.fillText('← Tierras salvajes',256,195);
+const backTex=new THREE.CanvasTexture(backCanvas);backTex.encoding=THREE.sRGBEncoding;
+const signBack=new THREE.Mesh(new THREE.PlaneGeometry(3.8,1.9),new THREE.MeshBasicMaterial({map:backTex,side:THREE.FrontSide}));signBack.rotation.y=Math.PI;signBack.position.set(0,2.6,-.035);sign.add(signBack);
+box(.18,2.5,.18,mats.wood,-1.4,1.25,0,sign);box(.18,2.5,.18,mats.wood,1.4,1.25,0,sign);
 // Ruined stone arch / dungeon gate.
 const gate=new THREE.Group();gate.position.set(123,0,-14);gate.rotation.y=Math.PI/2;scene.add(gate);
 worldColliders.push({type:'rect',x:123,z:-11,hx:1.05,hz:.78},{type:'rect',x:123,z:-17,hx:1.05,hz:.78});
