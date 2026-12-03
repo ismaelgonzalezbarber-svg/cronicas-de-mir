@@ -588,6 +588,8 @@ function equipItem(name){
 function refreshEquipmentVisual(){
  if(!player)return;
  if(player.userData.gearVisual){player.remove(player.userData.gearVisual);player.userData.gearVisual=null;}
+ // Keep rigged Dragonkin armor and sword; hide placeholder equipment meshes.
+ if(dragonkin)return;
  const visual=new THREE.Group();visual.name='equipped_gear_visual';
  const weapon=p.equipment&&p.equipment.weapon;
  if(weapon&&!dragonkin){
