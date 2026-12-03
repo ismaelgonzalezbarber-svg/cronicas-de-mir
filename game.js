@@ -134,7 +134,30 @@ for(let i=2;i<roadSteps;i+=5){const pt=pathCurve.getPoint(i/roadSteps),tan=pathC
 const worldColliders=[]; // Registro de obstáculos antes de crear el escenario
 const lakeUniforms={time:{value:0},eye:{value:new THREE.Vector3()}};
 const lake=new THREE.Mesh(new THREE.ShapeGeometry((()=>{const sh=new THREE.Shape();for(let i=0;i<=96;i++){const a=i/96*Math.PI*2,r=lakeEdge(-a);const x=Math.cos(a)*r,y=Math.sin(a)*r;i?sh.lineTo(x,y):sh.moveTo(x,y);}return sh;})()),new THREE.ShaderMaterial({uniforms:lakeUniforms,transparent:true,depthWrite:false,vertexShader:`varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,fragmentShader:`varying vec3 wp;uniform float time;uniform vec3 eye;void main(){vec2 p=wp.xz;float a=sin(p.x*1.7+p.y*.9+time*1.1)*.65+sin(p.y*3.3-p.x*2.1-time*.7)*.35;float b=sin(p.y*2.4-p.x*.8-time*.9)*.6+sin(p.x*4.1+p.y*2.8+time*.6)*.4;vec3 n=normalize(vec3(.10*a,1.,.10*b));vec3 v=normalize(eye-wp);float f=pow(1.-max(dot(n,v),0.),3.);float shine=pow(max(dot(reflect(-normalize(vec3(.5,1.,.3)),n),v),0.),65.);float r=length(p-vec2(-34.,-28.));vec3 c=mix(vec3(.035,.26,.29),vec3(.36,.65,.71),f);c=mix(c,vec3(.20,.49,.42),smoothstep(9.,12.,r)*.65);c+=.012*(a+b)+shine*.35;gl_FragColor=vec4(c,mix(.68,.94,f));}`}));lake.rotation.x=-Math.PI/2;lake.position.set(-34,.05,-28);scene.add(lake);
+// Closed water volume follows the existing irregular shoreline down to the lake bed.
+const waterVolumeGeo=new THREE.ExtrudeGeometry(lake.geometry.parameters.shapes,{depth:2.9,bevelEnabled:false,curveSegments:96});
+const waterVolume=new THREE.Mesh(waterVolumeGeo,new THREE.MeshStandardMaterial({color:0x17606b,roughness:.65,transparent:false,side:THREE.DoubleSide}));
+waterVolume.rotation.x=Math.PI/2;waterVolume.position.set(-34,.035,-28); // mirror shape back to match the surface
+waterVolume.scale.y=-1;scene.add(waterVolume);
 let millMixer=null;let swimming=false;
+let millWaterFX=null;
+function setupMillWaterFX(wheel){
+ const bounds=new THREE.Box3().setFromObject(wheel),c=bounds.getCenter(new THREE.Vector3()),sz=bounds.getSize(new THREE.Vector3());
+ const axisX=sz.x<sz.z, radius=Math.max(.4,sz.y*.43),count=mobileQuality?90:180;
+ const positions=new Float32Array(count*3),drops=[];
+ for(let i=0;i<count;i++)drops.push({age:Math.random(),life:.55+Math.random()*.7,angle:Math.random()*Math.PI,offset:(Math.random()-.5)*Math.min(sz.x,sz.z)*.8});
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=32;const ctx=canvas.getContext('2d');const grad=ctx.createRadialGradient(16,16,0,16,16,16);grad.addColorStop(0,'rgba(225,250,255,1)');grad.addColorStop(.4,'rgba(170,225,240,.75)');grad.addColorStop(1,'rgba(170,225,240,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,32,32);
+ const points=new THREE.Points(geo,new THREE.PointsMaterial({color:0xbce9ef,map:new THREE.CanvasTexture(canvas),size:.13,transparent:true,opacity:.8,depthWrite:false}));points.frustumCulled=false;scene.add(points);
+ const rings=[];for(let i=0;i<5;i++){const ring=new THREE.Mesh(new THREE.RingGeometry(.8,1,32),new THREE.MeshBasicMaterial({color:0xb5e7ed,transparent:true,opacity:.3,depthWrite:false,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;scene.add(ring);rings.push(ring);}
+ millWaterFX={c,axisX,radius,drops,positions,geo,rings};
+}
+function updateMillWaterFX(dt){
+ if(!millWaterFX)return;const {c,axisX,radius,drops,positions,geo,rings}=millWaterFX;
+ for(let i=0;i<drops.length;i++){const d=drops[i];d.age+=dt;if(d.age>d.life){d.age=0;d.angle=Math.random()*Math.PI*.85;d.life=.55+Math.random()*.7;}const t=d.age,h=Math.cos(d.angle)*radius*.85+t*.25,y=c.y+Math.sin(d.angle)*radius*.8-4.9*t*t;positions[i*3]=c.x+(axisX?d.offset:h);positions[i*3+1]=Math.max(.07,y);positions[i*3+2]=c.z+(axisX?h:d.offset);}
+ geo.attributes.position.needsUpdate=true;
+ for(let i=0;i<rings.length;i++){const t=(lakeUniforms.time.value*.8+i/rings.length)%1,ring=rings[i];ring.position.set(c.x+(axisX?0:-radius*.3),.065,c.z+(axisX?radius*.3:0));ring.scale.setScalar(.15+t*1.1);ring.material.opacity=(1-t)*.25;}
+}
 
 // Orilla irregular integrada en los colores del terreno.
 
@@ -326,7 +349,7 @@ function loadOriental(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  const f=(kind==='mill'?14:17)/Math.max(size.x,size.y,size.z);model.scale.multiplyScalar(f);model.position.sub(center.multiplyScalar(f));model.position.y+=size.y*f/2;root.updateMatrixWorld(true);
  if(kind==='mill'){
  const wheel=model.getObjectByName('group36');
- if(wheel){const wb=new THREE.Box3().setFromObject(wheel),wc=wb.getCenter(new THREE.Vector3());const delta=wc.clone().sub(new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3()));root.rotation.y=Math.atan2(delta.z,-delta.x);root.updateMatrixWorld(true);const w=new THREE.Box3().setFromObject(wheel),c=w.getCenter(new THREE.Vector3());root.position.set(-22.8-c.x,0,-28-c.z);root.updateMatrixWorld(true);const wheelVisible=wheel.visible;const wheelParent=wheel.parent;wheelParent.remove(wheel);root.updateMatrixWorld(true);const grounded=new THREE.Box3().setFromObject(model);wheelParent.add(wheel);wheel.visible=wheelVisible;root.position.y-=grounded.min.y;root.updateMatrixWorld(true);
+ if(wheel){const wb=new THREE.Box3().setFromObject(wheel),wc=wb.getCenter(new THREE.Vector3());const delta=wc.clone().sub(new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3()));root.rotation.y=Math.atan2(delta.z,-delta.x);root.updateMatrixWorld(true);const w=new THREE.Box3().setFromObject(wheel),c=w.getCenter(new THREE.Vector3());root.position.set(-22.8-c.x,0,-28-c.z);root.updateMatrixWorld(true);const wheelVisible=wheel.visible;const wheelParent=wheel.parent;wheelParent.remove(wheel);root.updateMatrixWorld(true);const grounded=new THREE.Box3().setFromObject(model);wheelParent.add(wheel);wheel.visible=wheelVisible;root.position.y-=grounded.min.y;root.updateMatrixWorld(true);setupMillWaterFX(wheel);
  const foundationBounds=new THREE.Box3();model.traverse(o=>{if(!o.isMesh)return;let n=o;while(n&&n!==model){if(n===wheel)return;n=n.parent;}o.geometry.computeBoundingBox();foundationBounds.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));});
  const fc=foundationBounds.getCenter(new THREE.Vector3()),fs=foundationBounds.getSize(new THREE.Vector3());const bottom=foundationBounds.min.y;const floor=Math.min(landHeight(fc.x,fc.z),landHeight(fc.x-fs.x*.38,fc.z),landHeight(fc.x+fs.x*.38,fc.z),landHeight(fc.x,fc.z-fs.z*.38),landHeight(fc.x,fc.z+fs.z*.38));
  const depth=Math.max(.22,bottom-floor+.18);const plinth=new THREE.Mesh(new THREE.BoxGeometry(fs.x*.76,depth,fs.z*.76),mats.stone);plinth.position.set(fc.x,bottom-depth/2+.03,fc.z);plinth.receiveShadow=true;scene.add(plinth);}
@@ -942,7 +965,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
  // Animaciones esqueléticas originales del Dragonkin; el héroe provisional queda como respaldo.
  const moving=Math.hypot(ix,iy)>.08;
  swimming=lakeDistance(player.position.x,player.position.z)<-1.2;
- lakeUniforms.time.value+=dt;lakeUniforms.eye.value.copy(camera.position);if(millMixer)millMixer.update(dt);
+ lakeUniforms.time.value+=dt;lakeUniforms.eye.value.copy(camera.position);if(millMixer)millMixer.update(dt);updateMillWaterFX(dt);
 
  player.userData.attackAnim=Math.max(0,(player.userData.attackAnim||0)-dt);
  if(dragonkinMixer){
