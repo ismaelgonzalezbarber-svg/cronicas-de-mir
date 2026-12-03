@@ -869,7 +869,7 @@ const mainNPC73=[makeVillager72('Liang','Equipamiento',-19,-26,0x405e83),makeVil
 // Dedicated establishments, preserving original model geometry and materials.
 const npcShops97=[
  {url:'models/casa%20comerciante.glb',x:-19,z:-31,width:10,height:11,rotation:Math.PI/2},
- {url:'models/puesto_alquimista_optimizado.glb',x:5,z:-3,width:8,height:7,rotation:0},
+ {url:'models/puesto_alquimista_optimizado.glb',x:11,z:-8,width:6,height:5.25,rotation:0},
  {url:'models/casa%20maestro%20misiones.glb',x:14,z:-27,width:11,height:12,rotation:Math.PI}
 ];
 function loadNPCShop97(i){
