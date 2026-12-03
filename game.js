@@ -873,7 +873,7 @@ function loadNPCShop97(i){
    model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=true;}});
    scene.add(root);root.updateMatrixWorld(true);
    const wb=new THREE.Box3().setFromObject(root),ws=wb.getSize(new THREE.Vector3()),wc=wb.getCenter(new THREE.Vector3());
-   worldColliders.push({type:'rect',x:wc.x,z:wc.z,hx:ws.x*.43,hz:ws.z*(i===0?.32:.43)});const front=i===1?-1:1;v.x=wc.x;v.z=wc.z+front*ws.z*(i===0?.53:.58);v.g.position.set(v.x,surfaceY(v.x,v.z),v.z);
+   worldColliders.push({type:'rect',x:wc.x,z:wc.z,hx:ws.x*.43,hz:ws.z*(i===0?.32:.43)});const front=i===1?-1:1;v.x=wc.x+(i===0?-1.35:0);v.z=wc.z+front*ws.z*(i===0?.53:.58)-(i===0?1.65:0);v.g.position.set(v.x,surfaceY(v.x,v.z),v.z);
   }catch(e){console.warn('Establecimiento NPC',spec.url,e);}
   loadNPCShop97(i+1);
  },e=>{console.warn('Establecimiento NPC',spec.url,e);loadNPCShop97(i+1);});
