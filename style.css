@@ -1,0 +1,62 @@
+
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#f5e8ce;font-family:system-ui,Arial;touch-action:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+#loading{position:fixed;inset:0;z-index:100;background:#101820;display:grid;place-items:center;text-align:center;padding:24px}
+#loading .card{max-width:430px;border:1px solid #c6a45e;border-radius:16px;padding:24px;background:#17232b}
+#loading h2{color:#e8c77d}#loading p{font-size:13px;line-height:1.5}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+.panel{background:linear-gradient(145deg,#17232bf2,#0c1419ed);border:1px solid #b68b45;border-radius:10px;box-shadow:0 3px 14px #0008;padding:8px}
+#stats{position:absolute;top:10px;left:10px;width:230px;font-size:11px}
+#stats strong{font-size:13px;color:#f3d18a}.bar{height:8px;background:#3a4143;border:1px solid #111;border-radius:8px;overflow:hidden;margin:2px 0 4px}.fill{height:100%;width:100%;background:#a83232}.mana{background:#3979b7}.xp{background:#c59b43}
+#actions{position:absolute;top:10px;right:10px;display:flex;gap:5px;pointer-events:auto}
+button{color:#f7e9c9;background:linear-gradient(#2c414b,#17232b);border:1px solid #bd944d;border-radius:9px;padding:8px 10px;font-weight:700;font-size:11px}
+#quest{position:absolute;top:126px;left:10px;width:230px;font-size:11px}
+#bossbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(250px,35vw);text-align:center;font-size:10px;display:none}
+#controls{position:fixed;z-index:20;left:0;right:0;bottom:10px;height:126px;pointer-events:none}
+#stick{position:absolute;left:18px;bottom:0;width:112px;height:112px;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:50%;border:3px solid #d5b16b;background:#101820aa;box-shadow:inset 0 0 18px #000b,0 3px 12px #0008;pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:31px;top:31px;width:44px;height:44px;touch-action:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e6d09b,#967343);border:3px solid #f4dfaa;box-shadow:0 3px 8px #000b;pointer-events:none}
+#skills{position:absolute;right:16px;bottom:3px;display:flex;align-items:end;gap:6px;pointer-events:auto}
+.skill{width:53px;height:53px;border-radius:50%;padding:3px;font-size:17px;background:radial-gradient(circle at 35% 25%,#314650,#101922);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.skill small{font-size:8px}.skill.big{width:62px;height:62px;font-size:20px}
+#hint{position:absolute;bottom:128px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:10px;color:#f1dfbd;background:#1018209c;padding:5px 10px;border-radius:20px}
+#message{position:absolute;top:43%;left:50%;transform:translate(-50%,-50%);font-weight:800;text-shadow:0 2px 5px #000;text-align:center;opacity:0;transition:opacity .2s;max-width:90%;font-size:16px}
+#modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;padding:16px;z-index:50;pointer-events:auto}
+#modal .box{width:min(420px,100%);max-height:85vh;overflow:auto}
+#modal h2{margin:0 0 9px;color:#eac77f}#modal p{font-size:12px;line-height:1.45}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+@media(max-width:520px){#actions{max-width:54vw;flex-wrap:wrap;justify-content:flex-end}#actions button{min-height:34px;padding:7px 8px}}@media(max-width:850px){#stats{width:190px;font-size:10px}#quest{top:120px;width:190px}#actions{gap:3px}#actions button{padding:7px 7px;font-size:9px}#stick{width:100px;height:100px;left:12px}#knob{left:26px;top:26px}#skills{right:8px;gap:3px}.skill{width:45px;height:45px;font-size:15px}.skill.big{width:52px;height:52px}}
+@media(max-height:430px){#stats{top:6px;left:7px;width:175px}#quest{top:155px;left:7px;width:175px}#stick{width:94px;height:94px;left:9px}#knob{left:24px;top:24px;width:40px;height:40px}#skills{right:8px}.skill{width:43px;height:43px}.skill.big{width:49px;height:49px}#hint{bottom:105px}}
+
+#rotateGate{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:22px;background:radial-gradient(ellipse at center,#243e43,#080e14);text-align:center}
+#rotateGate .rotateCard{width:min(390px,100%);padding:25px 20px;border:1px solid #c6a45e;border-radius:16px;background:linear-gradient(145deg,#17232b,#0c1419);box-shadow:0 12px 35px #000b}
+#rotateGate h2{color:#e8c77d;margin:8px 0}
+#rotateGate p,#rotateGate small{font-size:13px;line-height:1.5;color:#e5d7bd}
+#rotateGate button{display:block;width:100%;margin:16px 0 10px;padding:13px;font-size:13px}
+.rotateIcon{font-size:42px}
+@media (orientation:portrait){#rotateGate{display:flex}#hud{visibility:hidden}#game{visibility:hidden}}
+@media (orientation:landscape){#rotateGate{display:none}#hud{visibility:visible}#game{visibility:visible}}
+@media (max-height:430px) and (orientation:landscape){
+ #stats{top:5px;left:7px;width:175px}
+ #quest{top:150px;left:7px;width:175px}
+ #actions{top:5px;right:7px}
+ #controls{bottom:7px}
+ #stick{width:94px;height:94px;left:10px}
+ #knob{left:24px;top:24px;width:40px;height:40px}
+ #skills{right:8px;gap:3px}
+ .skill{width:43px;height:43px}
+ .skill.big{width:49px;height:49px}
+ #hint{bottom:105px}
+}
+
+#actions #smithInteract{background:linear-gradient(180deg,#9a7138,#60451f);border-color:#e4c17b;color:#fff4d6;font-weight:800}
+@media(max-width:850px){#actions #smithInteract{min-height:42px;padding:10px 12px;touch-action:manipulation}}
+#stats{width:150px;background:transparent;border:0;box-shadow:none;padding:0;text-shadow:0 1px 3px #000}#stats strong,#className,#hpText,#mpText,#xpText,#stats>div:last-child{display:none}#stats #level{color:white;font-weight:800;font-size:15px}#stats .bar{height:6px;margin:2px 0;border:1px solid #0008;background:#18202599}#stats .xp{background:#d5a84c}#quest{top:68px}#skills{display:grid;grid-template-columns:repeat(3,48px);gap:5px;align-items:center}#skills .skill{width:46px;height:46px;position:relative;touch-action:manipulation}#skills .skill.big{width:48px;height:48px}#skills .cd76{position:absolute;inset:0;display:grid;place-items:center;background:#0009;border-radius:50%;font-size:16px;color:white}#skills .cd76:empty{display:none}#skills .skill:disabled{opacity:.7}#energy76{background:#63b65a}#stats .bar.energy76{display:block} @media(max-height:430px){#stats{width:125px}#skills{grid-template-columns:repeat(3,42px);gap:3px}#skills .skill,#skills .skill.big{width:42px;height:42px}#skills .skill small{font-size:7px}}
+#stats .bar:has(#xp){display:none}
+
+.combat-float{position:fixed;z-index:25;pointer-events:none;font:900 20px system-ui;color:#ffd36b;text-shadow:0 2px 3px #000,0 0 8px #ff5b24;animation:combatFloat .85s ease-out forwards}
+@keyframes combatFloat{0%{opacity:0;transform:translate(-50%,0) scale(.75)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-58px) scale(1.12)}}
+
+
+@media (orientation:landscape) and (max-height:600px), (orientation:landscape) and (pointer:coarse){
+#stats{width:clamp(125px,21vw,180px);font-size:10px;padding:5px;top:5px;left:8px}#stats strong{font-size:10px}#stats .bar{height:5px;margin:1px 0 2px}#quest{width:clamp(125px,21vw,180px);font-size:10px;padding:5px;left:8px;top:118px}#actions{top:5px;right:8px;max-width:70vw;flex-wrap:wrap;justify-content:flex-end}#actions button{font-size:10px;padding:6px;min-height:28px}#controls{position:fixed;inset:auto 0 8px 0;width:100%;height:100px;transform:none}#stick{left:max(12px,env(safe-area-inset-left));bottom:0;width:88px;height:88px}#knob{width:36px;height:36px;left:23px;top:23px}#skills{right:max(12px,env(safe-area-inset-right));bottom:0;gap:4px}.skill{width:44px;height:44px;font-size:15px}.skill.big{width:52px;height:52px}#hint{bottom:8px;font-size:9px;max-width:40vw;white-space:normal;text-align:center}#bossbar{top:42px;width:25vw}
+}

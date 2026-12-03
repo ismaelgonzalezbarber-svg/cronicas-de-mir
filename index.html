@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101820">
+<title>Crónicas de MIR — Mundo 3D</title>
+
+
+
+
+
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="rotateGate">
+ <div class="rotateCard">
+  <div class="rotateIcon">📱↔️</div>
+  <h2>Juega en horizontal</h2>
+  <p>Crónicas de MIR está diseñado para jugarse en pantalla apaisada.</p>
+  <button id="rotateButton" onclick="enterLandscape()">ENTRAR EN HORIZONTAL</button>
+  <small id="rotateNote">Gira el móvil si no cambia automáticamente.</small>
+ </div>
+</div>
+<div id="loading"><div class="card"><h2>CRÓNICAS DE MIR · MUNDO 3D</h2><p id="loadText">Preparando el escenario tridimensional…</p><p>Esta versión necesita conexión a internet para cargar el motor gráfico 3D.</p></div></div>
+<div id="hud">
+ <div id="stats" class="panel"><strong>CRÓNICAS DE MIR · MUNDO 3D</strong> <span id="level">Nv. 1</span><div id="className">Guerrero</div>
+ <div id="hpText">PV 125 / 125</div><div class="bar"><div id="hp" class="fill"></div></div><div id="mpText">Energía 45 / 45</div><div class="bar"><div id="mp" class="fill mana"></div></div><div id="xpText">EXP 0 / 100</div><div class="bar"><div id="xp" class="fill xp"></div></div>
+ <div class="bar energy76" title="Energía"><div id="energy76" class="fill"></div></div><div>🪙 <b id="gold">0</b>　🧪 <b id="pots">3</b>　⚔ <b id="power">23</b></div></div>
+ <div id="actions"><button onclick="openPanel('hero')">HÉROE</button><button onclick="openPanel('bag')">BOLSA</button><button onclick="openPanel('smith')">HERRERÍA</button><button id="smithInteract" onclick="interactSmith()" style="display:none">HABLAR CON EL HERRERO · E</button><button id="talk72" onclick="talk72()" style="display:none">HABLAR · E</button><button onclick="openPanel('map')">MAPA</button></div>
+ <div id="bossbar" class="panel"><b id="bossname">SEÑOR DE LAS RUINAS</b><div class="bar"><div id="bosshp" class="fill" style="background:#a34bc0"></div></div></div>
+ <div id="quest" class="panel"><b>📜 ENCARGO</b><br><span id="questText">Derrota 4 criaturas sombrías (0/4)</span></div>
+ <div id="message"></div>
+ <div id="hint">Capítulo LXXVI: El poder del Dragón</div>
+ <div id="controls">
+  <div id="stick" aria-label="Joystick: arriba, abajo, izquierda, derecha y diagonales"><div id="knob"></div></div>
+  <div id="skills">
+   <button class="skill" onclick="potion()">🧪<small>Poción</small></button>
+   <button class="skill" id="skill760" onclick="cast76(0)" title="Corte del Dragón">⚡<small>1 · Corte</small><span class="cd76" id="cd760"></span></button><button class="skill" id="skill761" onclick="cast76(1)" title="Torbellino espiritual">✦<small>2 · Giro</small><span class="cd76" id="cd761"></span></button><button class="skill" id="skill762" onclick="cast76(2)" title="Protección ancestral">🛡<small>3 · Escudo</small><span class="cd76" id="cd762"></span></button><button class="skill" id="skill763" onclick="cast76(3)" title="Furia del Dragón">🐉<small>4 · Furia</small><span class="cd76" id="cd763"></span></button>
+   <button class="skill" onclick="lockTarget()">🎯<small>Fijar</small></button>
+   <button class="skill big" onclick="attack()">⚔️<small>Atacar</small></button>
+  </div>
+ </div>
+</div>
+<div id="modal"><div class="box panel"><div id="modalContent"></div><button style="width:100%;margin-top:10px" onclick="closePanel()">CERRAR</button></div></div>
+<script src="game.js"></script>
+</body></html>
