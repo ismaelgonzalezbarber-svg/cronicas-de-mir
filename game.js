@@ -172,42 +172,6 @@ for(const [x,z,k] of [[-65,-34,1.25],[-64,-12,1.4],[-65,13,1.3],[-62,40,1.45],[-
 
 // Open village: no perimeter meshes or invisible wall colliders.
 const villageWalls71=[];
-const hutSite82={x:-12,z:-5};
-parseEmbeddedGLB('models/anglesey_hut_circle.glb',g=>{
- // Preserve the authored scene hierarchy, transforms, UVs and proportions.
- const pivot=new THREE.Group(),model=g.scene; pivot.add(model);
- pivot.updateMatrixWorld(true);
- let bounds=new THREE.Box3().setFromObject(pivot),size=bounds.getSize(new THREE.Vector3());
- if(![size.x,size.y,size.z].every(v=>Number.isFinite(v)&&v>0))return;
- // A scan exported with Z or X up needs a rigid rotation, never vertex stretching.
- if(size.z<size.y*.45&&size.z<size.x*.45)model.rotation.x-=Math.PI/2;
- else if(size.x<size.y*.45&&size.x<size.z*.45)model.rotation.z+=Math.PI/2;
- pivot.updateMatrixWorld(true);
- bounds=new THREE.Box3().setFromObject(pivot);size=bounds.getSize(new THREE.Vector3());
- const center=bounds.getCenter(new THREE.Vector3());
- const f=Math.min(100/size.x,106/size.z);
- pivot.scale.setScalar(f);
- pivot.position.set(hutSite82.x-center.x*f,-bounds.min.y*f,hutSite82.z-center.z*f);
- pivot.updateMatrixWorld(true);
- // Find the actual scan floor rather than placing its lowest stray vertex at ground level.
- const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0),samples=[];
- const worldBounds=new THREE.Box3().setFromObject(pivot);
- for(let ix=-4;ix<=4;ix++)for(let iz=-4;iz<=4;iz++){
-  const x=hutSite82.x+ix*size.x*f/12,z=hutSite82.z+iz*size.z*f/12;
-  if(lakeDistance(x,z)<2)continue;
-  ray.set(new THREE.Vector3(x,worldBounds.max.y+2,z),down);
-  const hits=ray.intersectObject(pivot,true);
-  if(hits.length)samples.push(hits[0].point.y);
- }
- samples.sort((a,b)=>a-b);
- const floor=samples.length?samples[Math.floor(samples.length*.55)]:worldBounds.min.y;
- // Existing playable ground remains continuous; recess the scan floor to avoid a floating sheet.
- pivot.position.y-=floor+.12;
- pivot.updateMatrixWorld(true);
- model.traverse(o=>{if(!o.isMesh)return;o.castShadow=!mobileQuality;o.receiveShadow=true;});
- scene.add(pivot);
-},err=>console.warn('Modelo poblado:',err));
-
 // Village boundary marker beside the existing road.
 const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=256;const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='#503821';signCtx.fillRect(0,0,512,256);signCtx.strokeStyle='#c9a76b';signCtx.lineWidth=12;signCtx.strokeRect(12,12,488,232);signCtx.fillStyle='#fff0cc';signCtx.textAlign='center';signCtx.font='bold 38px sans-serif';signCtx.fillText('ALDEA ORIENTAL',256,88);signCtx.font='30px sans-serif';signCtx.fillText('← Aldea segura',256,140);signCtx.fillText('Tierras salvajes →',256,195);const signTex=new THREE.CanvasTexture(signCanvas);const signMat=new THREE.MeshBasicMaterial({map:signTex,side:THREE.DoubleSide});const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.8,1.9),signMat);sign.position.set(28,2.6,-21);sign.rotation.y=0;scene.add(sign);box(.18,2.5,.18,mats.wood,26.6,1.25,-21);box(.18,2.5,.18,mats.wood,29.4,1.25,-21);
 // Ruined stone arch / dungeon gate.
@@ -857,7 +821,7 @@ let mapBase71=null;
 function drawMap71(){const c=document.getElementById('worldMap71');if(!c)return;const ctx=c.getContext('2d'),N=540,k=N/260,X=x=>(x+95)*k,Z=z=>(z+130)*k;
 if(!mapBase71){mapBase71=document.createElement('canvas');mapBase71.width=mapBase71.height=N;const b=mapBase71.getContext('2d');for(let j=0;j<N;j+=3)for(let i=0;i<N;i+=3){const x=i/k-95,z=j/k-130,h=landHeight(x,z),r=rockMask68(x,z),shade=Math.max(-20,Math.min(25,(landHeight(x-1,z-1)-h)*12));b.fillStyle=lakeDistance(x,z)<0?'#377d8c':`rgb(${Math.round(65+75*r+shade)},${Math.round(112-15*r+shade)},${Math.round(53+40*r+shade)})`;b.fillRect(i,j,3,3);}b.strokeStyle='#c9ac79';b.lineWidth=9;b.beginPath();for(let i=0;i<=100;i++){const p=pathCurve.getPoint(i/100);i?b.lineTo(X(p.x),Z(p.z)):b.moveTo(X(p.x),Z(p.z));}b.stroke();for(const t of forestSites){b.fillStyle=t===forestSites[0]?'#e98a36':'#d99ab9';b.beginPath();b.arc(X(t.x),Z(t.z),4,0,Math.PI*2);b.fill();}b.strokeStyle='#d5c7aa';b.lineWidth=4;for(const [x,z,u,v] of villageWalls71){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}}
 ctx.drawImage(mapBase71,0,0);function mark(x,z,color,label){ctx.fillStyle=color;ctx.beginPath();ctx.arc(X(x),Z(z),5,0,Math.PI*2);ctx.fill();if(label){ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#15211b';ctx.lineWidth=3;ctx.strokeText(label,X(x),Z(z)-9);ctx.fillStyle='#fff4d7';ctx.fillText(label,X(x),Z(z)-9);}}
-mark(10,-25,'#e8c184','Casa oriental');mark(-22.8,-28,'#e8c184','Molino');mark(-34,-28,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Herrería');mark(hutSite82.x,hutSite82.z,'#fff0bd','Poblado');mark(123,-14,'#c7a2ef','Entrada del jefe');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:136,boss?boss.position.z:-14,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
+mark(10,-25,'#e8c184','Casa oriental');mark(-22.8,-28,'#e8c184','Molino');mark(-34,-28,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Herrería');mark(123,-14,'#c7a2ef','Entrada del jefe');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:136,boss?boss.position.z:-14,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
 
 function openPanel(type){let s='';ensureEquipment();if(type==='hero')s=`<h2>Héroe · Nivel ${p.lvl}</h2><p>PV ${Math.ceil(p.hp)}/${p.maxHp} · Maná ${Math.ceil(p.mp)}/${p.maxMp} · Energía ${Math.round(energy76)}/100 · EXP ${p.xp}/${p.next} · Ataque ${p.damage} · Defensa ${p.defense||0}</p><p>Puntos de mejora: ${p.skillPoints}</p><h3>Habilidades · Rango ${skillRank76()}</h3>${skills76.map(a=>`<p>${a.name} · ${a.cost} maná · ${a.cd}s</p>`).join('')}<h3>Equipamiento</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<button onclick="upgrade()">Mejorar ataque (+5)</button>`;if(type==='bag'){const items=(p.inventory||[]);s=`<h2>Bolsa</h2><p>🧪 Pociones: ${p.pots}</p><p>🪙 Monedas: ${p.gold}</p><h3>Equipamiento actual</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<h3>Objetos</h3>${items.length?items.map(x=>`<p>${x.icon} ${x.name} <span style="color:#d7bd7a">(${x.rarity})</span> ×${x.qty}${x.kind==='equipment'?` · <button onclick="equipItem('${x.name.replace(/'/g,"\\'")}')">Equipar</button>`:''}</p>`).join(''):'<p>Aún no has conseguido objetos. Derrota monstruos para conseguir botín.</p>'}`;}if(type==='smith')s=openSmith();if(type.startsWith('npc72:'))s=panel72(type.slice(6));if(type==='map')s=`<h2>Mapa del mundo</h2><canvas id="worldMap71" width="540" height="540" style="width:100%;height:auto;display:block;border:1px solid #b68b45;border-radius:6px"></canvas><p>⚪ Tú · 🟠 Monstruos · 🟣 Jefe · 🟡 Edificios</p>`;document.getElementById('modalContent').innerHTML=s;document.getElementById('modal').style.display='flex';if(type==='map')drawMap71()}
 function closePanel(){document.getElementById('modal').style.display='none'}
