@@ -177,20 +177,32 @@ parseEmbeddedGLB('models/stone_wall.glb',g=>{
  let bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3());
  if(size.z>size.x){g.scene.rotation.y+=Math.PI/2;source.updateMatrixWorld(true);bounds=new THREE.Box3().setFromObject(source);size=bounds.getSize(new THREE.Vector3());}
  if(![size.x,size.y,size.z].every(v=>Number.isFinite(v)&&v>0))return;
- // Sample the central stone face, excluding the decorative vertical posts.
- const candidates=[];source.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m&&m.map)candidates.push(m);});
- if(!candidates.length){console.warn('Muralla: textura de piedra no disponible');return;}
- const original=candidates.sort((a,b)=>(b.map.image?.width||0)*(b.map.image?.height||0)-(a.map.image?.width||0)*(a.map.image?.height||0))[0];
- const height=3.8,thick=Math.max(.65,Math.min(1.25,size.z*height/size.y)),tile=Math.max(2,size.x*height/size.y*.72);
+ // Bake the original front-facing stone geometry into a clean rectangular tile.
+ const height=3.8,thick=Math.max(.65,Math.min(1.25,size.z*height/size.y)),tile=height*1.35;
+ const bake=new THREE.WebGLRenderTarget(1024,1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+ const bakeScene=new THREE.Scene();bakeScene.background=new THREE.Color(0x858078);bakeScene.add(source);
+ source.traverse(o=>{if(!o.isMesh)return;const convert=m=>new THREE.MeshBasicMaterial({map:m.map||null,color:m.color||0xffffff,side:THREE.DoubleSide});o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);});
+ const center=bounds.getCenter(new THREE.Vector3());
+ // Crop away the outer posts and top/bottom trim, retaining the authored UV orientation.
+ const halfW=size.x*.29,halfH=size.y*.36;
+ const cam=new THREE.OrthographicCamera(-halfW,halfW,halfH,-halfH,.01,Math.max(100,size.z*10+size.x*4));
+ cam.position.set(center.x,center.y,bounds.max.z+Math.max(size.x,size.y)*2);cam.lookAt(center);
+ const previous=renderer.getRenderTarget(),oldTone=renderer.toneMapping;renderer.toneMapping=THREE.NoToneMapping;
+ renderer.setRenderTarget(bake);renderer.render(bakeScene,cam);
+ const pixels=new Uint8Array(1024*1024*4);renderer.readRenderTargetPixels(bake,0,0,1024,1024,pixels);renderer.setRenderTarget(previous);renderer.toneMapping=oldTone;bake.dispose();
+ const stoneCanvas=document.createElement('canvas');stoneCanvas.width=stoneCanvas.height=1024;const ctx=stoneCanvas.getContext('2d'),img=ctx.createImageData(1024,1024);
+ for(let y=0;y<1024;y++)img.data.set(pixels.subarray((1023-y)*4096,(1024-y)*4096),y*4096);
+ ctx.putImageData(img,0,0);
+ const stoneMap=new THREE.CanvasTexture(stoneCanvas);stoneMap.wrapS=stoneMap.wrapT=THREE.RepeatWrapping;stoneMap.encoding=THREE.LinearEncoding;stoneMap.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  for(const [x,z,u,v] of villageWalls71){
   const length=Math.hypot(u-x,v-z),horizontal=z===v,extra=thick*.5;
   const startExtra=(x===27&&z===-10)?0:extra,endExtra=(u===27&&v===-18)?0:extra;
   const span=length+startExtra+endExtra,dx=(u-x)/length,dz=(v-z)/length;
   const cx=(x+u)/2+dx*(endExtra-startExtra)/2,cz=(z+v)/2+dz*(endExtra-startExtra)/2;
-  const material=new THREE.MeshStandardMaterial({color:original.color||0xffffff,roughness:.95});
-  const map=original.map.clone();map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(span/tile,1);map.offset.set(0,0);map.needsUpdate=true;material.map=map;
-  const cap=material.clone();cap.map=original.map.clone();cap.map.wrapS=cap.map.wrapT=THREE.RepeatWrapping;cap.map.repeat.set(span/tile,1);cap.map.needsUpdate=true;
-  const endMat=material.clone();endMat.map=original.map;
+  const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95});
+  const map=stoneMap.clone();map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(span/tile,1);map.offset.set(0,0);map.needsUpdate=true;material.map=map;
+  const cap=material.clone();cap.map=stoneMap.clone();cap.map.wrapS=cap.map.wrapT=THREE.RepeatWrapping;cap.map.repeat.set(span/tile,1);cap.map.needsUpdate=true;
+  const endMat=material.clone();endMat.map=stoneMap;
   const geo=new THREE.BoxGeometry(span,height,thick,Math.ceil(span/1.5),1,1);
   const pos=geo.attributes.position,angle=-Math.atan2(v-z,u-x);
   for(let i=0;i<pos.count;i++){const lx=pos.getX(i),lz=pos.getZ(i),wx=cx+Math.cos(angle)*lx+Math.sin(angle)*lz,wz=cz-Math.sin(angle)*lx+Math.cos(angle)*lz;if(pos.getY(i)<0)pos.setY(i,Math.min(-height/2,landHeight(wx,wz)-height/2-.15));}
