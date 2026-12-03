@@ -172,19 +172,34 @@ for(const [x,z,k] of [[-65,-34,1.25],[-64,-12,1.4],[-65,13,1.3],[-62,40,1.45],[-
 
 // Open village: no perimeter meshes or invisible wall colliders.
 const villageWalls71=[];
-const hutSite82={x:-12,z:-22};
+const hutSite82={x:-12,z:-5};
 parseEmbeddedGLB('models/anglesey_hut_circle.glb',g=>{
  const model=g.scene;const pivot=new THREE.Group();pivot.add(model);
  pivot.updateMatrixWorld(true);
  const bounds=new THREE.Box3().setFromObject(pivot),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
- const span=Math.max(size.x,size.z);if(!Number.isFinite(span)||span<=0)return;
- const scale=12/span;
- model.scale.multiplyScalar(scale);
- model.position.multiplyScalar(scale).sub(new THREE.Vector3(center.x*scale,bounds.min.y*scale,center.z*scale));
- pivot.position.set(hutSite82.x,surfaceY(hutSite82.x,hutSite82.z)-.04,hutSite82.z);
- model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ if(![size.x,size.y,size.z].every(v=>Number.isFinite(v)&&v>0))return;
+ // A circular perimeter needs extra width to enclose the former rectangular village.
+ const sx=104/size.x,sz=112/size.z,sy=Math.min(sx,sz,5/size.y);
+ pivot.scale.set(sx,sy,sz);
+ pivot.position.set(hutSite82.x-center.x*sx,-bounds.min.y*sy-.06,hutSite82.z-center.z*sz);
+ pivot.updateMatrixWorld(true);
+ const vertex=new THREE.Vector3(),inverse=new THREE.Matrix4();
+ model.traverse(o=>{
+  if(!o.isMesh||!o.geometry||!o.geometry.attributes.position)return;
+  o.geometry=o.geometry.clone();
+  const pos=o.geometry.attributes.position;
+  inverse.copy(o.matrixWorld).invert();
+  for(let i=0;i<pos.count;i++){
+   vertex.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
+   vertex.y+=surfaceY(vertex.x,vertex.z);
+   vertex.applyMatrix4(inverse);
+   pos.setXYZ(i,vertex.x,vertex.y,vertex.z);
+  }
+  pos.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingBox();o.geometry.computeBoundingSphere();
+  o.castShadow=!mobileQuality;o.receiveShadow=true;
+ });
  scene.add(pivot);
- worldColliders.push({type:'circle',x:hutSite82.x,z:hutSite82.z,r:Math.min(size.x,size.z)*scale*.42});
+ // No solid central collider: existing buildings, NPCs and roads remain accessible.
 },err=>console.warn('Modelo poblado:',err));
 
 // Village boundary marker beside the existing road.
