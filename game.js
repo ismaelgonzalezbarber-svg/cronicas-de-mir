@@ -177,20 +177,29 @@ parseEmbeddedGLB('models/stone_wall.glb',g=>{
  let bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3());
  if(size.z>size.x){g.scene.rotation.y+=Math.PI/2;source.updateMatrixWorld(true);bounds=new THREE.Box3().setFromObject(source);size=bounds.getSize(new THREE.Vector3());}
  if(![size.x,size.y,size.z].every(v=>Number.isFinite(v)&&v>0))return;
- const center=bounds.getCenter(new THREE.Vector3()),f=3.8/size.y;
- const normalized=new THREE.Group();source.position.set(-center.x,-bounds.min.y,-center.z);normalized.add(source);normalized.scale.setScalar(f);
- source.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=true;}});
+ // Sample the central stone face, excluding the decorative vertical posts.
+ const candidates=[];source.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m&&m.map)candidates.push(m);});
+ if(!candidates.length){console.warn('Muralla: textura de piedra no disponible');return;}
+ const original=candidates.sort((a,b)=>(b.map.image?.width||0)*(b.map.image?.height||0)-(a.map.image?.width||0)*(a.map.image?.height||0))[0];
+ const height=3.8,thick=Math.max(.65,Math.min(1.25,size.z*height/size.y)),tile=Math.max(2,size.x*height/size.y*.72);
  for(const [x,z,u,v] of villageWalls71){
-  const length=Math.hypot(u-x,v-z),count=Math.max(1,Math.ceil(length/(size.x*f*.96))),step=length/count,angle=-Math.atan2(v-z,u-x);
-  for(let i=0;i<count;i++){
-   const t=(i+.5)/count,cx=x+(u-x)*t,cz=z+(v-z)*t;
-   const piece=new THREE.Group();piece.add(normalized.clone(true));piece.rotation.y=angle;piece.scale.x=step/(size.x*f)*1.12;
-   piece.position.set(cx,Math.min(surfaceY(cx,cz),surfaceY(cx-(u-x)/count*.5,cz-(v-z)/count*.5),surfaceY(cx+(u-x)/count*.5,cz+(v-z)/count*.5))-.08,cz);scene.add(piece);
-   const thick=Math.max(.35,size.z*f*.45);
-   worldColliders.push({type:'rect',x:cx,z:cz,hx:Math.abs(u-x)>0?step*.5:thick,hz:Math.abs(v-z)>0?step*.5:thick});
-  }
+  const length=Math.hypot(u-x,v-z),horizontal=z===v,extra=thick*.5;
+  const startExtra=(x===27&&z===-10)?0:extra,endExtra=(u===27&&v===-18)?0:extra;
+  const span=length+startExtra+endExtra,dx=(u-x)/length,dz=(v-z)/length;
+  const cx=(x+u)/2+dx*(endExtra-startExtra)/2,cz=(z+v)/2+dz*(endExtra-startExtra)/2;
+  const material=new THREE.MeshStandardMaterial({color:original.color||0xffffff,roughness:.95});
+  const map=original.map.clone();map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(span/tile,1);map.offset.set(0,0);map.needsUpdate=true;material.map=map;
+  const cap=material.clone();cap.map=original.map.clone();cap.map.wrapS=cap.map.wrapT=THREE.RepeatWrapping;cap.map.repeat.set(span/tile,1);cap.map.needsUpdate=true;
+  const endMat=material.clone();endMat.map=original.map;
+  const geo=new THREE.BoxGeometry(span,height,thick,Math.ceil(span/1.5),1,1);
+  const pos=geo.attributes.position,angle=-Math.atan2(v-z,u-x);
+  for(let i=0;i<pos.count;i++){const lx=pos.getX(i),lz=pos.getZ(i),wx=cx+Math.cos(angle)*lx+Math.sin(angle)*lz,wz=cz-Math.sin(angle)*lx+Math.cos(angle)*lz;if(pos.getY(i)<0)pos.setY(i,Math.min(-height/2,landHeight(wx,wz)-height/2-.15));}
+  pos.needsUpdate=true;geo.computeVertexNormals();
+  const wall=new THREE.Mesh(geo,[endMat,endMat,cap,cap,material,material]);wall.rotation.y=angle;wall.position.set(cx,height/2-.12,cz);wall.castShadow=!mobileQuality;wall.receiveShadow=true;scene.add(wall);
+  worldColliders.push({type:'rect',x:cx,z:cz,hx:horizontal?span/2:thick/2,hz:horizontal?thick/2:span/2});
  }
 },err=>console.warn('Muralla de piedra:',err));
+
 // Village boundary marker beside the existing road.
 const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=256;const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='#503821';signCtx.fillRect(0,0,512,256);signCtx.strokeStyle='#c9a76b';signCtx.lineWidth=12;signCtx.strokeRect(12,12,488,232);signCtx.fillStyle='#fff0cc';signCtx.textAlign='center';signCtx.font='bold 38px sans-serif';signCtx.fillText('ALDEA ORIENTAL',256,88);signCtx.font='30px sans-serif';signCtx.fillText('← Aldea segura',256,140);signCtx.fillText('Tierras salvajes →',256,195);const signTex=new THREE.CanvasTexture(signCanvas);const signMat=new THREE.MeshBasicMaterial({map:signTex,side:THREE.DoubleSide});const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.8,1.9),signMat);sign.position.set(23,2.6,-18.5);sign.rotation.y=0;scene.add(sign);box(.18,2.5,.18,mats.wood,21.6,1.25,-18.5);box(.18,2.5,.18,mats.wood,24.4,1.25,-18.5);
 // Ruined stone arch / dungeon gate.
