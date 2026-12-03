@@ -291,7 +291,7 @@ function loadOriental(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  else root.position.set(-20,0,-28);
  root.updateMatrixWorld(true);const mb=new THREE.Box3().setFromObject(model);const mc=mb.getCenter(new THREE.Vector3()),ms=mb.getSize(new THREE.Vector3());worldColliders.push({type:"rect",x:mc.x,z:mc.z,hx:ms.x*.32,hz:ms.z*.32});
  if(g.animations.length){millMixer=new THREE.AnimationMixer(model);millMixer.clipAction(g.animations[0]).play();}
- }else{root.position.set(12,0,-19);worldColliders.push({type:'rect',x:12,z:-19,hx:size.x*f*.43,hz:size.z*f*.43});}
+ }else{root.position.set(10,-0.28,-25);worldColliders.push({type:'rect',x:10,z:-25,hx:size.x*f*.43,hz:size.z*f*.43});}
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(kind==='mill'){o.frustumCulled=false;const fix=m=>{if(!m)return m;const c=m.clone();c.transparent=false;c.opacity=1;c.depthTest=true;c.depthWrite=true;c.side=THREE.DoubleSide;c.needsUpdate=true;return c;};o.material=Array.isArray(o.material)?o.material.map(fix):fix(o.material);}}});
 },e=>console.warn('Modelo oriental',e));}
 loadOriental('models/model-27.glb','mill');
@@ -429,18 +429,21 @@ let dragonkin=null,dragonkinMixer=null,dragonkinActions={},dragonkinCurrent='';
  function attachHanSword(){
   const hand=dragonkin.getObjectByName('Hand_R_020');
   if(!hand){console.warn('No se encontró la mano derecha');return;}
-  new THREE.GLTFLoader().load(HAN_SWORD_B64,g=>{
-   const model=g.scene;model.updateMatrixWorld(true);
-   const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-   hand.updateWorldMatrix(true,false);
-   const ws=hand.getWorldScale(new THREE.Vector3());
-   const factor=1.65/(Math.max(size.y,.001)*Math.max(Math.abs(ws.x),.000001));
+  const loader=new THREE.GLTFLoader();
+  function equipSword(g,isNew){
+   const model=g.scene, oriented=new THREE.Group();oriented.add(model);oriented.updateMatrixWorld(true);
+   let bounds=new THREE.Box3().setFromObject(oriented),size=bounds.getSize(new THREE.Vector3());
+   if(isNew){if(size.x>size.y&&size.x>=size.z)model.rotation.z+=Math.PI/2;else if(size.z>size.y&&size.z>size.x)model.rotation.x-=Math.PI/2;oriented.updateMatrixWorld(true);bounds=new THREE.Box3().setFromObject(oriented);size=bounds.getSize(new THREE.Vector3());}
+   const center=bounds.getCenter(new THREE.Vector3());
+   if(!Number.isFinite(size.y)||size.y<.001)throw Error('Espada sin dimensiones');
+   hand.updateWorldMatrix(true,false);const ws=hand.getWorldScale(new THREE.Vector3());
    const grip=new THREE.Group();grip.name='HanSwordGrip';
-   model.position.sub(new THREE.Vector3(center.x,bounds.min.y+size.y*.88,center.z));
-   grip.add(model);grip.scale.setScalar(factor);grip.rotation.z=Math.PI/2;
-   grip.position.set(9,0,0);hand.add(grip);
+   oriented.position.set(-center.x,-bounds.min.y-size.y*.88,-center.z);
+   grip.add(oriented);grip.scale.setScalar(1.65/(size.y*Math.max(Math.abs(ws.x),.000001)));grip.rotation.z=Math.PI/2;grip.position.set(9,0,0);
+   const old=hand.getObjectByName('HanSwordGrip');if(old)old.removeFromParent();hand.add(grip);
    model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-  },undefined,err=>console.error('Han sword load error',err));
+  }
+  loader.load(HAN_SWORD_B64,g=>equipSword(g,false),undefined,e=>console.warn('Espada original',e));
  }
  function loadDragonkin(){
   try{
@@ -824,7 +827,7 @@ let mapBase71=null;
 function drawMap71(){const c=document.getElementById('worldMap71');if(!c)return;const ctx=c.getContext('2d'),N=540,k=N/260,X=x=>(x+95)*k,Z=z=>(z+130)*k;
 if(!mapBase71){mapBase71=document.createElement('canvas');mapBase71.width=mapBase71.height=N;const b=mapBase71.getContext('2d');for(let j=0;j<N;j+=3)for(let i=0;i<N;i+=3){const x=i/k-95,z=j/k-130,h=landHeight(x,z),r=rockMask68(x,z),shade=Math.max(-20,Math.min(25,(landHeight(x-1,z-1)-h)*12));b.fillStyle=lakeDistance(x,z)<0?'#377d8c':`rgb(${Math.round(65+75*r+shade)},${Math.round(112-15*r+shade)},${Math.round(53+40*r+shade)})`;b.fillRect(i,j,3,3);}b.strokeStyle='#c9ac79';b.lineWidth=9;b.beginPath();for(let i=0;i<=100;i++){const p=pathCurve.getPoint(i/100);i?b.lineTo(X(p.x),Z(p.z)):b.moveTo(X(p.x),Z(p.z));}b.stroke();for(const t of forestSites){b.fillStyle=t===forestSites[0]?'#e98a36':'#d99ab9';b.beginPath();b.arc(X(t.x),Z(t.z),4,0,Math.PI*2);b.fill();}b.strokeStyle='#d5c7aa';b.lineWidth=4;for(const [x,z,u,v] of villageWalls71){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}}
 ctx.drawImage(mapBase71,0,0);function mark(x,z,color,label){ctx.fillStyle=color;ctx.beginPath();ctx.arc(X(x),Z(z),5,0,Math.PI*2);ctx.fill();if(label){ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#15211b';ctx.lineWidth=3;ctx.strokeText(label,X(x),Z(z)-9);ctx.fillStyle='#fff4d7';ctx.fillText(label,X(x),Z(z)-9);}}
-mark(12,-19,'#e8c184','Casa oriental');mark(-22.8,-28,'#e8c184','Molino');mark(-34,-28,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Herrería');mark(24,-14,'#fff0bd','Entrada');mark(123,-14,'#c7a2ef','Entrada del jefe');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:136,boss?boss.position.z:-14,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
+mark(10,-25,'#e8c184','Casa oriental');mark(-22.8,-28,'#e8c184','Molino');mark(-34,-28,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Herrería');mark(24,-14,'#fff0bd','Entrada');mark(123,-14,'#c7a2ef','Entrada del jefe');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:136,boss?boss.position.z:-14,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
 
 function openPanel(type){let s='';ensureEquipment();if(type==='hero')s=`<h2>Héroe · Nivel ${p.lvl}</h2><p>PV ${Math.ceil(p.hp)}/${p.maxHp} · Maná ${Math.ceil(p.mp)}/${p.maxMp} · Energía ${Math.round(energy76)}/100 · EXP ${p.xp}/${p.next} · Ataque ${p.damage} · Defensa ${p.defense||0}</p><p>Puntos de mejora: ${p.skillPoints}</p><h3>Habilidades · Rango ${skillRank76()}</h3>${skills76.map(a=>`<p>${a.name} · ${a.cost} maná · ${a.cd}s</p>`).join('')}<h3>Equipamiento</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<button onclick="upgrade()">Mejorar ataque (+5)</button>`;if(type==='bag'){const items=(p.inventory||[]);s=`<h2>Bolsa</h2><p>🧪 Pociones: ${p.pots}</p><p>🪙 Monedas: ${p.gold}</p><h3>Equipamiento actual</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<h3>Objetos</h3>${items.length?items.map(x=>`<p>${x.icon} ${x.name} <span style="color:#d7bd7a">(${x.rarity})</span> ×${x.qty}${x.kind==='equipment'?` · <button onclick="equipItem('${x.name.replace(/'/g,"\\'")}')">Equipar</button>`:''}</p>`).join(''):'<p>Aún no has conseguido objetos. Derrota monstruos para conseguir botín.</p>'}`;}if(type==='smith')s=openSmith();if(type.startsWith('npc72:'))s=panel72(type.slice(6));if(type==='map')s=`<h2>Mapa del mundo</h2><canvas id="worldMap71" width="540" height="540" style="width:100%;height:auto;display:block;border:1px solid #b68b45;border-radius:6px"></canvas><p>⚪ Tú · 🟠 Monstruos · 🟣 Jefe · 🟡 Edificios</p>`;document.getElementById('modalContent').innerHTML=s;document.getElementById('modal').style.display='flex';if(type==='map')drawMap71()}
 function closePanel(){document.getElementById('modal').style.display='none'}
@@ -1050,6 +1053,38 @@ function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{
 installForest("models/model-34.glb",0);
 installForest("models/model-35.glb",1);
 
+// LXXXI: only the eight small plant variants; no trees from the kit.
+ function installSmallPlants81(){
+  parseEmbeddedGLB('models/shapespark-low-poly-plants-kit-double-sided-for-baking.gltf',g=>{
+   const variants=[];g.scene.traverse(n=>{if(/^(Bush|Grass)[ _.-]*0*[1-9](?:\D.*)?$/i.test(n.name)&&!variants.some(v=>{let p=n.parent;while(p){if(p===v)return true;p=p.parent;}return false;}))variants.push(n);});
+   if(!variants.length){console.warn('No se encontraron plantas pequeñas');return;}
+   g.scene.updateMatrixWorld(true);
+   const roadSamples=pathCurve.getPoints(180);
+   let seed=8126;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+   const sites=[];const centers=[[-52,-15],[-52,15],[-45,42],[-24,45],[0,45],[21,43],[35,26],[43,-35],[55,5],[63,-33],[-10,-48],[18,-48],[35,-48],[-55,-48],[0,8],[8,0],[20,-5],[32,-5],[45,-5],[55,-23],[65,-5],[80,-25],[95,-4],[110,-25]];
+   for(const [cx,cz] of centers){for(let i=0;i<(mobileQuality?15:30);i++){
+    const x=cx+(rnd()-.5)*9,z=cz+(rnd()-.5)*9;
+    if(lakeDistance(x,z)<2.5||surfaceY(x,z)>9||roadSamples.some(p=>Math.hypot(p.x-x,p.z-z)<4))continue;
+    if(x>70&&z>-40&&z<14)continue;
+    if(worldColliders.some(o=>o.type==='circle'?Math.hypot(x-o.x,z-o.z)<o.r+1:Math.abs(x-o.x)<o.hx+1&&Math.abs(z-o.z)<o.hz+1))continue;
+    if(sites.some(p=>Math.hypot(p.x-x,p.z-z)<1.1))continue;
+    sites.push({x,z,bush:rnd()<.32,angle:rnd()*Math.PI*2,scale:.7+rnd()*.6});
+   }}
+   const bushes=variants.filter(n=>/^bush/i.test(n.name)),grasses=variants.filter(n=>/^grass/i.test(n.name));
+   for(const p of sites){const preferred=p.bush?bushes:grasses;const pool=preferred.length?preferred:variants;p.variant=pool[Math.floor(rnd()*pool.length)];}
+   for(const v of variants){
+    const points=sites.filter(p=>p.variant===v);if(!points.length)continue;
+    const b=new THREE.Box3().setFromObject(v),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(sz.y<.001)continue;
+    v.traverse(o=>{if(!o.isMesh)return;
+     const geo=o.geometry.clone();geo.applyMatrix4(o.matrixWorld);geo.translate(-c.x,-b.min.y,-c.z);geo.scale(1/sz.y,1/sz.y,1/sz.y);
+     const mesh=new THREE.InstancedMesh(geo,o.material,points.length),d=new THREE.Object3D();
+     points.forEach((p,i)=>{d.position.set(p.x,surfaceY(p.x,p.z)-.04,p.z);d.rotation.y=p.angle;d.scale.setScalar(p.scale*(p.bush?.95:.48));d.updateMatrix();mesh.setMatrixAt(i,d.matrix);});
+     mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=!mobileQuality;scene.add(mesh);
+    });
+   }
+  },e=>console.warn('Vegetación opcional no disponible',e));
+ }
+ installSmallPlants81();
 requestAnimationFrame(loop);
 } catch(err) {
  const label=document.getElementById('loadText');
@@ -1060,3 +1095,5 @@ requestAnimationFrame(loop);
  }
  boot();
 })();
+
+ 
