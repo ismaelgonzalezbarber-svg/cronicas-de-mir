@@ -166,7 +166,9 @@ function house(x,z,s=1){
  for(let side of [-1,1]){const window=box(.82*s,1.05*s,.12*s,mat(0x273b42),side*2.15*s,2.15*s,3.13*s,g);box(.12*s,1.15*s,.15*s,mats.wood,side*2.15*s,2.15*s,3.2*s,g);}
 }
 // Traditional house removed; no collider created.
-for(let i=0;i<(mobileQuality?48:72);i++){let x=Math.sin(i*17.3)*66,z=Math.cos(i*29.1)*66;if(lakeDistance(x,z)>4 && Math.hypot(x+19,z+28)>9 && Math.hypot(x,z)>17 && !(x>-18&&x<25&&z>-18&&z<14))tree(x,z,1.45+(i%7)*.24)}
+// LXXVIII: one orange landmark and twelve spaced pink trees outside the walls.
+tree(-30,13,1.65);
+for(const [x,z,k] of [[-65,-34,1.25],[-64,-12,1.4],[-65,13,1.3],[-62,40,1.45],[-38,49,1.3],[-14,52,1.4],[10,51,1.25],[33,55,1.35],[-38,-59,1.3],[-13,-58,1.4],[13,-59,1.25],[38,-57,1.35]])tree(x,z,k);
 
 // LXXI: perimeter, open eastern gateway aligned with the road.
 const villageWalls71=[[-48,-44,24,-44],[-48,34,24,34],[-48,-44,-48,34],[24,-44,24,-19],[24,-9,24,34]];
@@ -379,13 +381,13 @@ function attachGiantBossModel(group){
 }
 
 function safeVillage(x,z){return x>-48&&x<24&&z>-44&&z<34;}
-let mobs=[];for(let i=0;i<15;i++){const type='golem',obj=new THREE.Group();obj.position.set(33+(i%3)*10+Math.sin(i*8.13)*2,0,-12+Math.floor(i/3)*12+Math.cos(i*5.77)*2);obj.userData={type,hp:85,max:85,alive:true,cool:1+Math.random(),phase:i,golemLoaded:false};scene.add(obj);mobs.push(obj)}
+let mobs=[];for(let i=0;i<15;i++){const type='golem',obj=new THREE.Group();obj.position.set(47+(i%3)*10+Math.sin(i*8.13)*2,0,-12+Math.floor(i/3)*12+Math.cos(i*5.77)*2);obj.userData={type,hp:85,max:85,alive:true,cool:1+Math.random(),phase:i,golemLoaded:false};scene.add(obj);mobs.push(obj)}
 loadGolemAssets();
 let boss=null;
 function spawnBoss(){
  if(boss)return;
  boss=new THREE.Group();
- boss.position.set(43,0,-32);
+ boss.position.set(62,0,-34);
  boss.userData={hp:1800,max:1800,cool:1.2,alive:true,isGiantBoss:true,giantAttackPulse:0,giantAnimTime:0};
  scene.add(boss);
  if(giantGolemTemplate)attachGiantBossModel(boss);
@@ -820,9 +822,9 @@ function updateVillagers72(dt){near72=null;let best=3.8;for(const v of villagers
 
 let mapBase71=null;
 function drawMap71(){const c=document.getElementById('worldMap71');if(!c)return;const ctx=c.getContext('2d'),N=540,k=N/180,X=x=>(x+90)*k,Z=z=>(z+90)*k;
-if(!mapBase71){mapBase71=document.createElement('canvas');mapBase71.width=mapBase71.height=N;const b=mapBase71.getContext('2d');for(let j=0;j<N;j+=3)for(let i=0;i<N;i+=3){const x=i/k-90,z=j/k-90,h=landHeight(x,z),r=rockMask68(x,z),shade=Math.max(-20,Math.min(25,(landHeight(x-1,z-1)-h)*12));b.fillStyle=lakeDistance(x,z)<0?'#377d8c':`rgb(${Math.round(65+75*r+shade)},${Math.round(112-15*r+shade)},${Math.round(53+40*r+shade)})`;b.fillRect(i,j,3,3);}b.strokeStyle='#c9ac79';b.lineWidth=9;b.beginPath();for(let i=0;i<=100;i++){const p=pathCurve.getPoint(i/100);i?b.lineTo(X(p.x),Z(p.z)):b.moveTo(X(p.x),Z(p.z));}b.stroke();for(const t of forestSites){b.fillStyle='#254b30';b.beginPath();b.arc(X(t.x),Z(t.z),4,0,Math.PI*2);b.fill();}b.strokeStyle='#d5c7aa';b.lineWidth=4;for(const [x,z,u,v] of villageWalls71){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}}
+if(!mapBase71){mapBase71=document.createElement('canvas');mapBase71.width=mapBase71.height=N;const b=mapBase71.getContext('2d');for(let j=0;j<N;j+=3)for(let i=0;i<N;i+=3){const x=i/k-90,z=j/k-90,h=landHeight(x,z),r=rockMask68(x,z),shade=Math.max(-20,Math.min(25,(landHeight(x-1,z-1)-h)*12));b.fillStyle=lakeDistance(x,z)<0?'#377d8c':`rgb(${Math.round(65+75*r+shade)},${Math.round(112-15*r+shade)},${Math.round(53+40*r+shade)})`;b.fillRect(i,j,3,3);}b.strokeStyle='#c9ac79';b.lineWidth=9;b.beginPath();for(let i=0;i<=100;i++){const p=pathCurve.getPoint(i/100);i?b.lineTo(X(p.x),Z(p.z)):b.moveTo(X(p.x),Z(p.z));}b.stroke();for(const t of forestSites){b.fillStyle=t===forestSites[0]?'#e98a36':'#d99ab9';b.beginPath();b.arc(X(t.x),Z(t.z),4,0,Math.PI*2);b.fill();}b.strokeStyle='#d5c7aa';b.lineWidth=4;for(const [x,z,u,v] of villageWalls71){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}}
 ctx.drawImage(mapBase71,0,0);function mark(x,z,color,label){ctx.fillStyle=color;ctx.beginPath();ctx.arc(X(x),Z(z),5,0,Math.PI*2);ctx.fill();if(label){ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#15211b';ctx.lineWidth=3;ctx.strokeText(label,X(x),Z(z)-9);ctx.fillStyle='#fff4d7';ctx.fillText(label,X(x),Z(z)-9);}}
-mark(12,-19,'#e8c184','Casa oriental');mark(-22.8,-28,'#e8c184','Molino');mark(-34,-28,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Herrería');mark(24,-14,'#fff0bd','Entrada');mark(33,-29,'#c7a2ef','Ruinas');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:43,boss?boss.position.z:-32,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
+mark(12,-19,'#e8c184','Casa oriental');mark(-22.8,-28,'#e8c184','Molino');mark(-34,-28,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Herrería');mark(24,-14,'#fff0bd','Entrada');mark(33,-29,'#c7a2ef','Ruinas');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:62,boss?boss.position.z:-34,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
 
 function openPanel(type){let s='';ensureEquipment();if(type==='hero')s=`<h2>Héroe · Nivel ${p.lvl}</h2><p>PV ${Math.ceil(p.hp)}/${p.maxHp} · Maná ${Math.ceil(p.mp)}/${p.maxMp} · Energía ${Math.round(energy76)}/100 · EXP ${p.xp}/${p.next} · Ataque ${p.damage} · Defensa ${p.defense||0}</p><p>Puntos de mejora: ${p.skillPoints}</p><h3>Habilidades · Rango ${skillRank76()}</h3>${skills76.map(a=>`<p>${a.name} · ${a.cost} maná · ${a.cd}s</p>`).join('')}<h3>Equipamiento</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<button onclick="upgrade()">Mejorar ataque (+5)</button>`;if(type==='bag'){const items=(p.inventory||[]);s=`<h2>Bolsa</h2><p>🧪 Pociones: ${p.pots}</p><p>🪙 Monedas: ${p.gold}</p><h3>Equipamiento actual</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<h3>Objetos</h3>${items.length?items.map(x=>`<p>${x.icon} ${x.name} <span style="color:#d7bd7a">(${x.rarity})</span> ×${x.qty}${x.kind==='equipment'?` · <button onclick="equipItem('${x.name.replace(/'/g,"\\'")}')">Equipar</button>`:''}</p>`).join(''):'<p>Aún no has conseguido objetos. Derrota monstruos para conseguir botín.</p>'}`;}if(type==='smith')s=openSmith();if(type.startsWith('npc72:'))s=panel72(type.slice(6));if(type==='map')s=`<h2>Mapa del mundo</h2><canvas id="worldMap71" width="540" height="540" style="width:100%;height:auto;display:block;border:1px solid #b68b45;border-radius:6px"></canvas><p>⚪ Tú · 🟠 Monstruos · 🟣 Jefe · 🟡 Edificios</p>`;document.getElementById('modalContent').innerHTML=s;document.getElementById('modal').style.display='flex';if(type==='map')drawMap71()}
 function closePanel(){document.getElementById('modal').style.display='none'}
@@ -929,7 +931,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
   const d=safeVillage(player.position.x,player.position.z)?Infinity:m.position.distanceTo(player.position);
   if(!Number.isFinite(d))m.userData.attackWindup=0;
   let chasing=false;
-  if(d<15&&d>2.0){const v=new THREE.Vector3().subVectors(player.position,m.position).normalize();m.position.addScaledVector(v,1.2*dt);m.position.x=Math.max(27,m.position.x);chasing=true;m.rotation.y=Math.atan2(v.x,v.z);}
+  if(d<15&&d>2.0){const v=new THREE.Vector3().subVectors(player.position,m.position).normalize();m.position.addScaledVector(v,1.2*dt);m.position.x=Math.max(40,m.position.x);chasing=true;m.rotation.y=Math.atan2(v.x,v.z);}
   if(m.userData.golemMixer){
    m.userData.golemMixer.update(dt);
    if(m.userData.golemState==='attack'&&m.userData.golemActions.attack&&!m.userData.golemActions.attack.isRunning())playGolemAction(m,chasing?'walk':'idle',true);
@@ -966,7 +968,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
    if(v.lengthSq()>.0001){
     v.normalize();
     boss.rotation.y=Math.atan2(v.x,v.z);
-    if(boss.userData.giantMoving){boss.position.addScaledVector(v,2.0*dt);boss.position.x=Math.max(28,boss.position.x);}
+    if(boss.userData.giantMoving){boss.position.addScaledVector(v,2.0*dt);boss.position.x=Math.max(45,boss.position.x);}
    }
   }
   if(boss.userData.giantModel){
@@ -1037,7 +1039,7 @@ function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  if(!Number.isFinite(size.y)||size.y<=0)throw Error('Árbol sin dimensiones');
  const buckets=new Map();
  root.traverse(o=>{if(!o.isMesh||Array.isArray(o.material))return;let geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();geo.applyMatrix4(o.matrixWorld);if(!geo.attributes.normal)geo.computeVertexNormals();const mat=o.material; if(!buckets.has(mat))buckets.set(mat,[]);buckets.get(mat).push(geo);});
- const sites=forestSites.filter((v,i)=>kind===0?i%5===0:i%5!==0);const group=new THREE.Group();
+ const sites=forestSites.filter((v,i)=>kind===0?i===0:i!==0);const group=new THREE.Group();
  for(const [mat,geos] of buckets){const count=geos.reduce((n,g)=>n+g.attributes.position.count,0);const pos=new Float32Array(count*3),nor=new Float32Array(count*3),uv=new Float32Array(count*2);let off=0;
  for(const geo of geos){const a=geo.attributes.position,b=geo.attributes.normal,c=geo.attributes.uv;for(let i=0;i<a.count;i++){const j=off+i;pos.set([(a.getX(i)-center.x)/size.y,(a.getY(i)-bounds.min.y)/size.y,(a.getZ(i)-center.z)/size.y],j*3);nor.set([b.getX(i),b.getY(i),b.getZ(i)],j*3);if(c)uv.set([c.getX(i),c.getY(i)],j*2);}off+=a.count;geo.dispose();}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.computeBoundingSphere();
