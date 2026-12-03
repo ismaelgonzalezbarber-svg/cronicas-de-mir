@@ -350,9 +350,13 @@ function loadOriental(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  if(kind==='mill'){
  const wheel=model.getObjectByName('group36');
  if(wheel){const wb=new THREE.Box3().setFromObject(wheel),wc=wb.getCenter(new THREE.Vector3());const delta=wc.clone().sub(new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3()));root.rotation.y=Math.atan2(delta.z,-delta.x);root.updateMatrixWorld(true);const w=new THREE.Box3().setFromObject(wheel),c=w.getCenter(new THREE.Vector3());root.position.set(-22.8-c.x,0,-28-c.z);root.updateMatrixWorld(true);const wheelVisible=wheel.visible;const wheelParent=wheel.parent;wheelParent.remove(wheel);root.updateMatrixWorld(true);const grounded=new THREE.Box3().setFromObject(model);wheelParent.add(wheel);wheel.visible=wheelVisible;root.position.y-=grounded.min.y;root.updateMatrixWorld(true);setupMillWaterFX(wheel);
- const foundationBounds=new THREE.Box3();model.traverse(o=>{if(!o.isMesh)return;let n=o;while(n&&n!==model){if(n===wheel)return;n=n.parent;}o.geometry.computeBoundingBox();foundationBounds.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));});
- const fc=foundationBounds.getCenter(new THREE.Vector3()),fs=foundationBounds.getSize(new THREE.Vector3());const bottom=foundationBounds.min.y;const floor=Math.min(landHeight(fc.x,fc.z),landHeight(fc.x-fs.x*.38,fc.z),landHeight(fc.x+fs.x*.38,fc.z),landHeight(fc.x,fc.z-fs.z*.38),landHeight(fc.x,fc.z+fs.z*.38));
- const depth=Math.max(.22,bottom-floor+.18);const plinth=new THREE.Mesh(new THREE.BoxGeometry(fs.x*.76,depth,fs.z*.76),mats.stone);plinth.position.set(fc.x,bottom-depth/2+.03,fc.z);plinth.receiveShadow=true;scene.add(plinth);}
+ // Compute foundation in the mill's own axes, excluding the waterwheel.
+ const foundationBounds=new THREE.Box3(),inverseRoot=root.matrixWorld.clone().invert();
+ model.traverse(o=>{if(!o.isMesh)return;let n=o;while(n&&n!==model){if(n===wheel)return;n=n.parent;}o.geometry.computeBoundingBox();foundationBounds.union(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inverseRoot,o.matrixWorld)));});
+ const fc=foundationBounds.getCenter(new THREE.Vector3()),fs=foundationBounds.getSize(new THREE.Vector3());
+ const bottom=foundationBounds.min.y,hw=fs.x*.34,hd=fs.z*.34;
+ let floor=Infinity;for(const dx of [-hw,0,hw])for(const dz of [-hd,0,hd]){const pt=root.localToWorld(new THREE.Vector3(fc.x+dx,bottom,fc.z+dz));floor=Math.min(floor,landHeight(pt.x,pt.z)-root.position.y);}
+ const depth=Math.max(.22,bottom-floor+.18);const plinth=new THREE.Mesh(new THREE.BoxGeometry(hw*2,depth,hd*2),mats.stone);plinth.position.set(fc.x,bottom-depth/2+.015,fc.z);plinth.receiveShadow=true;root.add(plinth);}
  else root.position.set(-20,0,-28);
  root.updateMatrixWorld(true);const mb=new THREE.Box3().setFromObject(model);const mc=mb.getCenter(new THREE.Vector3()),ms=mb.getSize(new THREE.Vector3());worldColliders.push({type:"rect",x:mc.x,z:mc.z,hx:ms.x*.32,hz:ms.z*.32});
  if(g.animations.length){millMixer=new THREE.AnimationMixer(model);millMixer.clipAction(g.animations[0]).play();}
