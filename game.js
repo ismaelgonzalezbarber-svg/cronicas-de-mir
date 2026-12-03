@@ -429,18 +429,21 @@ let dragonkin=null,dragonkinMixer=null,dragonkinActions={},dragonkinCurrent='';
  function attachHanSword(){
   const hand=dragonkin.getObjectByName('Hand_R_020');
   if(!hand){console.warn('No se encontró la mano derecha');return;}
-  new THREE.GLTFLoader().load(HAN_SWORD_B64,g=>{
-   const model=g.scene;model.updateMatrixWorld(true);
-   const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-   hand.updateWorldMatrix(true,false);
-   const ws=hand.getWorldScale(new THREE.Vector3());
-   const factor=1.65/(Math.max(size.y,.001)*Math.max(Math.abs(ws.x),.000001));
+  const loader=new THREE.GLTFLoader();
+  function equipSword(g,isNew){
+   const model=g.scene, oriented=new THREE.Group();oriented.add(model);oriented.updateMatrixWorld(true);
+   let bounds=new THREE.Box3().setFromObject(oriented),size=bounds.getSize(new THREE.Vector3());
+   if(isNew){if(size.x>size.y&&size.x>=size.z)model.rotation.z+=Math.PI/2;else if(size.z>size.y&&size.z>size.x)model.rotation.x-=Math.PI/2;oriented.updateMatrixWorld(true);bounds=new THREE.Box3().setFromObject(oriented);size=bounds.getSize(new THREE.Vector3());}
+   const center=bounds.getCenter(new THREE.Vector3());
+   if(!Number.isFinite(size.y)||size.y<.001)throw Error('Espada sin dimensiones');
+   hand.updateWorldMatrix(true,false);const ws=hand.getWorldScale(new THREE.Vector3());
    const grip=new THREE.Group();grip.name='HanSwordGrip';
-   model.position.sub(new THREE.Vector3(center.x,bounds.min.y+size.y*.88,center.z));
-   grip.add(model);grip.scale.setScalar(factor);grip.rotation.z=Math.PI/2;
-   grip.position.set(9,0,0);hand.add(grip);
+   oriented.position.set(-center.x,-bounds.min.y-size.y*.88,-center.z);
+   grip.add(oriented);grip.scale.setScalar(1.65/(size.y*Math.max(Math.abs(ws.x),.000001)));grip.rotation.z=Math.PI/2;grip.position.set(9,0,0);
+   const old=hand.getObjectByName('HanSwordGrip');if(old)old.removeFromParent();hand.add(grip);
    model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-  },undefined,err=>console.error('Han sword load error',err));
+  }
+  loader.load(HAN_SWORD_B64,g=>{equipSword(g,false);loader.load('models/stylized_big_sword.glb',n=>{try{equipSword(n,true);}catch(e){console.warn('Espada nueva: se conserva la anterior',e);}},undefined,e=>console.warn('Espada nueva: se conserva la anterior',e));},undefined,e=>console.warn('Espada original',e));
  }
  function loadDragonkin(){
   try{
@@ -1060,3 +1063,36 @@ requestAnimationFrame(loop);
  }
  boot();
 })();
+
+ // LXXXI: only the eight small plant variants; no trees from the kit.
+ function installSmallPlants81(){
+  parseEmbeddedGLB('models/shapespark-low-poly-plants-kit-double-sided-for-baking.gltf',g=>{
+   const variants=g.scene.children.filter(n=>/^(Bush-0[1-5]|Grass-0[1-3])$/.test(n.name));
+   if(!variants.length){console.warn('No se encontraron plantas pequeñas');return;}
+   g.scene.updateMatrixWorld(true);
+   const roadSamples=pathCurve.getPoints(180);
+   let seed=8126;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+   const sites=[];const centers=[[-52,-15],[-52,15],[-45,42],[-24,45],[0,45],[21,43],[35,26],[43,-35],[55,5],[63,-33],[-10,-48],[18,-48],[35,-48],[-55,-48]];
+   for(const [cx,cz] of centers){for(let i=0;i<(mobileQuality?5:9);i++){
+    const x=cx+(rnd()-.5)*9,z=cz+(rnd()-.5)*9;
+    if(lakeDistance(x,z)<2.5||surfaceY(x,z)>9||roadSamples.some(p=>Math.hypot(p.x-x,p.z-z)<4))continue;
+    if(x>70&&z>-40&&z<14)continue;
+    if(worldColliders.some(o=>o.type==='circle'?Math.hypot(x-o.x,z-o.z)<o.r+1:Math.abs(x-o.x)<o.hx+1&&Math.abs(z-o.z)<o.hz+1))continue;
+    if(sites.some(p=>Math.hypot(p.x-x,p.z-z)<1.1))continue;
+    sites.push({x,z,bush:rnd()<.32,angle:rnd()*Math.PI*2,scale:.7+rnd()*.6});
+   }}
+   const bushes=variants.filter(n=>n.name.startsWith('Bush')),grasses=variants.filter(n=>n.name.startsWith('Grass'));
+   for(const p of sites){const pool=p.bush?bushes:grasses;p.variant=pool[Math.floor(rnd()*pool.length)];}
+   for(const v of variants){
+    const points=sites.filter(p=>p.variant===v);if(!points.length)continue;
+    const b=new THREE.Box3().setFromObject(v),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(sz.y<.001)continue;
+    v.traverse(o=>{if(!o.isMesh)return;
+     const geo=o.geometry.clone();geo.applyMatrix4(o.matrixWorld);geo.translate(-c.x,-b.min.y,-c.z);geo.scale(1/sz.y,1/sz.y,1/sz.y);
+     const mesh=new THREE.InstancedMesh(geo,o.material,points.length),d=new THREE.Object3D();
+     points.forEach((p,i)=>{d.position.set(p.x,surfaceY(p.x,p.z)-.04,p.z);d.rotation.y=p.angle;d.scale.setScalar(p.scale*(p.bush?.65:.32));d.updateMatrix();mesh.setMatrixAt(i,d.matrix);});
+     mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=!mobileQuality;scene.add(mesh);
+    });
+   }
+  },e=>console.warn('Vegetación opcional no disponible',e));
+ }
+ installSmallPlants81();
