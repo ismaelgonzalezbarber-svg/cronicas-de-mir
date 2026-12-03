@@ -167,7 +167,7 @@ function house(x,z,s=1){
 }
 // Traditional house removed; no collider created.
 // LXXVIII: one orange landmark and twelve spaced pink trees outside the walls.
-tree(-30,13,1.65);
+tree(-30,13,2.0);
 for(const [x,z,k] of [[-65,-34,1.25],[-64,-12,1.4],[-65,13,1.3],[-62,40,1.45],[-38,49,1.3],[-14,52,1.4],[10,51,1.25],[33,55,1.35],[-38,-59,1.3],[-13,-58,1.4],[13,-59,1.25],[38,-57,1.35]])tree(x,z,k);
 
 // LXXI: perimeter, open eastern gateway aligned with the road.
@@ -381,13 +381,13 @@ function attachGiantBossModel(group){
 }
 
 function safeVillage(x,z){return x>-48&&x<24&&z>-44&&z<34;}
-let mobs=[];for(let i=0;i<15;i++){const type='golem',obj=new THREE.Group();obj.position.set(47+(i%3)*10+Math.sin(i*8.13)*2,0,-12+Math.floor(i/3)*12+Math.cos(i*5.77)*2);obj.userData={type,hp:85,max:85,alive:true,cool:1+Math.random(),phase:i,golemLoaded:false};scene.add(obj);mobs.push(obj)}
+let mobs=[];for(let i=0;i<15;i++){const type='golem',obj=new THREE.Group();const centers=[[48,-10],[59,-4],[48,7],[59,15],[53,26]],c=centers[Math.floor(i/3)],a=(i%3)*Math.PI*2/3;obj.position.set(c[0]+Math.cos(a)*2.8,0,c[1]+Math.sin(a)*2.8);obj.userData={type,hp:85,max:85,alive:true,cool:1+Math.random(),phase:i,golemLoaded:false};scene.add(obj);mobs.push(obj)}
 loadGolemAssets();
 let boss=null;
 function spawnBoss(){
  if(boss)return;
  boss=new THREE.Group();
- boss.position.set(62,0,-34);
+ boss.position.set(66,0,38);
  boss.userData={hp:1800,max:1800,cool:1.2,alive:true,isGiantBoss:true,giantAttackPulse:0,giantAnimTime:0};
  scene.add(boss);
  if(giantGolemTemplate)attachGiantBossModel(boss);
@@ -824,7 +824,7 @@ let mapBase71=null;
 function drawMap71(){const c=document.getElementById('worldMap71');if(!c)return;const ctx=c.getContext('2d'),N=540,k=N/180,X=x=>(x+90)*k,Z=z=>(z+90)*k;
 if(!mapBase71){mapBase71=document.createElement('canvas');mapBase71.width=mapBase71.height=N;const b=mapBase71.getContext('2d');for(let j=0;j<N;j+=3)for(let i=0;i<N;i+=3){const x=i/k-90,z=j/k-90,h=landHeight(x,z),r=rockMask68(x,z),shade=Math.max(-20,Math.min(25,(landHeight(x-1,z-1)-h)*12));b.fillStyle=lakeDistance(x,z)<0?'#377d8c':`rgb(${Math.round(65+75*r+shade)},${Math.round(112-15*r+shade)},${Math.round(53+40*r+shade)})`;b.fillRect(i,j,3,3);}b.strokeStyle='#c9ac79';b.lineWidth=9;b.beginPath();for(let i=0;i<=100;i++){const p=pathCurve.getPoint(i/100);i?b.lineTo(X(p.x),Z(p.z)):b.moveTo(X(p.x),Z(p.z));}b.stroke();for(const t of forestSites){b.fillStyle=t===forestSites[0]?'#e98a36':'#d99ab9';b.beginPath();b.arc(X(t.x),Z(t.z),4,0,Math.PI*2);b.fill();}b.strokeStyle='#d5c7aa';b.lineWidth=4;for(const [x,z,u,v] of villageWalls71){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}}
 ctx.drawImage(mapBase71,0,0);function mark(x,z,color,label){ctx.fillStyle=color;ctx.beginPath();ctx.arc(X(x),Z(z),5,0,Math.PI*2);ctx.fill();if(label){ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#15211b';ctx.lineWidth=3;ctx.strokeText(label,X(x),Z(z)-9);ctx.fillStyle='#fff4d7';ctx.fillText(label,X(x),Z(z)-9);}}
-mark(12,-19,'#e8c184','Casa oriental');mark(-22.8,-28,'#e8c184','Molino');mark(-34,-28,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Herrería');mark(24,-14,'#fff0bd','Entrada');mark(33,-29,'#c7a2ef','Ruinas');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:62,boss?boss.position.z:-34,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
+mark(12,-19,'#e8c184','Casa oriental');mark(-22.8,-28,'#e8c184','Molino');mark(-34,-28,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Herrería');mark(24,-14,'#fff0bd','Entrada');mark(33,-29,'#c7a2ef','Ruinas');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:66,boss?boss.position.z:38,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
 
 function openPanel(type){let s='';ensureEquipment();if(type==='hero')s=`<h2>Héroe · Nivel ${p.lvl}</h2><p>PV ${Math.ceil(p.hp)}/${p.maxHp} · Maná ${Math.ceil(p.mp)}/${p.maxMp} · Energía ${Math.round(energy76)}/100 · EXP ${p.xp}/${p.next} · Ataque ${p.damage} · Defensa ${p.defense||0}</p><p>Puntos de mejora: ${p.skillPoints}</p><h3>Habilidades · Rango ${skillRank76()}</h3>${skills76.map(a=>`<p>${a.name} · ${a.cost} maná · ${a.cd}s</p>`).join('')}<h3>Equipamiento</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<button onclick="upgrade()">Mejorar ataque (+5)</button>`;if(type==='bag'){const items=(p.inventory||[]);s=`<h2>Bolsa</h2><p>🧪 Pociones: ${p.pots}</p><p>🪙 Monedas: ${p.gold}</p><h3>Equipamiento actual</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<h3>Objetos</h3>${items.length?items.map(x=>`<p>${x.icon} ${x.name} <span style="color:#d7bd7a">(${x.rarity})</span> ×${x.qty}${x.kind==='equipment'?` · <button onclick="equipItem('${x.name.replace(/'/g,"\\'")}')">Equipar</button>`:''}</p>`).join(''):'<p>Aún no has conseguido objetos. Derrota monstruos para conseguir botín.</p>'}`;}if(type==='smith')s=openSmith();if(type.startsWith('npc72:'))s=panel72(type.slice(6));if(type==='map')s=`<h2>Mapa del mundo</h2><canvas id="worldMap71" width="540" height="540" style="width:100%;height:auto;display:block;border:1px solid #b68b45;border-radius:6px"></canvas><p>⚪ Tú · 🟠 Monstruos · 🟣 Jefe · 🟡 Edificios</p>`;document.getElementById('modalContent').innerHTML=s;document.getElementById('modal').style.display='flex';if(type==='map')drawMap71()}
 function closePanel(){document.getElementById('modal').style.display='none'}
@@ -931,7 +931,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
   const d=safeVillage(player.position.x,player.position.z)?Infinity:m.position.distanceTo(player.position);
   if(!Number.isFinite(d))m.userData.attackWindup=0;
   let chasing=false;
-  if(d<15&&d>2.0){const v=new THREE.Vector3().subVectors(player.position,m.position).normalize();m.position.addScaledVector(v,1.2*dt);m.position.x=Math.max(40,m.position.x);chasing=true;m.rotation.y=Math.atan2(v.x,v.z);}
+  if(d<15&&d>2.0){const v=new THREE.Vector3().subVectors(player.position,m.position).normalize();m.position.addScaledVector(v,1.2*dt);m.position.x=Math.max(44,m.position.x);chasing=true;m.rotation.y=Math.atan2(v.x,v.z);}
   if(m.userData.golemMixer){
    m.userData.golemMixer.update(dt);
    if(m.userData.golemState==='attack'&&m.userData.golemActions.attack&&!m.userData.golemActions.attack.isRunning())playGolemAction(m,chasing?'walk':'idle',true);
@@ -968,7 +968,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
    if(v.lengthSq()>.0001){
     v.normalize();
     boss.rotation.y=Math.atan2(v.x,v.z);
-    if(boss.userData.giantMoving){boss.position.addScaledVector(v,2.0*dt);boss.position.x=Math.max(45,boss.position.x);}
+    if(boss.userData.giantMoving){boss.position.addScaledVector(v,2.0*dt);boss.position.x=Math.max(53,boss.position.x);boss.position.z=Math.max(30,boss.position.z);}
    }
   }
   if(boss.userData.giantModel){
@@ -1043,7 +1043,7 @@ function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  for(const [mat,geos] of buckets){const count=geos.reduce((n,g)=>n+g.attributes.position.count,0);const pos=new Float32Array(count*3),nor=new Float32Array(count*3),uv=new Float32Array(count*2);let off=0;
  for(const geo of geos){const a=geo.attributes.position,b=geo.attributes.normal,c=geo.attributes.uv;for(let i=0;i<a.count;i++){const j=off+i;pos.set([(a.getX(i)-center.x)/size.y,(a.getY(i)-bounds.min.y)/size.y,(a.getZ(i)-center.z)/size.y],j*3);nor.set([b.getX(i),b.getY(i),b.getZ(i)],j*3);if(c)uv.set([c.getX(i),c.getY(i)],j*2);}off+=a.count;geo.dispose();}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.computeBoundingSphere();
- const mesh=new THREE.InstancedMesh(geo,mat,sites.length);const dummy=new THREE.Object3D();sites.forEach((v,i)=>{dummy.position.set(v.x,surfaceY(v.x,v.z),v.z);dummy.rotation.y=i*2.399;dummy.scale.setScalar(v.s*(kind===0?6.0:5.0));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=!mobileQuality;mesh.receiveShadow=!mobileQuality;group.add(mesh);
+ const mesh=new THREE.InstancedMesh(geo,mat,sites.length);const dummy=new THREE.Object3D();sites.forEach((v,i)=>{dummy.position.set(v.x,surfaceY(v.x,v.z)-(kind===0?.65:.12),v.z);dummy.rotation.y=i*2.399;dummy.scale.setScalar(v.s*(kind===0?6.0:7.0));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=!mobileQuality;mesh.receiveShadow=!mobileQuality;group.add(mesh);
  }if(!group.children.length)throw Error('Árbol sin mallas');scene.add(group);sites.forEach(v=>scene.remove(v.g));
  }catch(e){console.warn('Bosque: se mantienen árboles provisionales',e);}
  },e=>console.warn('No se pudo cargar árbol',e));}
