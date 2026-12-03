@@ -1167,9 +1167,10 @@ installForest("models/model-35.glb",1);
    const roadSamples=pathCurve.getPoints(180);
    let seed=8126;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
    const sites=[];const centers=[[-52,-15],[-52,15],[-45,42],[-24,45],[0,45],[21,43],[35,26],[43,-35],[55,5],[63,-33],[-10,-48],[18,-48],[35,-48],[-55,-48],[0,8],[8,0],[20,-5],[32,-5],[45,-5],[55,-23],[65,-5],[80,-25],[95,-4],[110,-25]];
+   centers.push([-46,-31],[-35,-32],[-28,-32],[-12,-34],[5,-34],[20,-34],[-46,17],[-36,17],[-24,19],[0,19],[12,19],[20,12],[19,1],[-7,-14],[-16,-14],[-31,-1],[-47,-2]);
    for(const [cx,cz] of centers){for(let i=0;i<(mobileQuality?15:30);i++){
     const x=cx+(rnd()-.5)*9,z=cz+(rnd()-.5)*9;
-    if((x>-32&&x< -6&&z>3&&z<22)||(x>-25&&x<22&&z>-37&&z< -25)||(x>0&&x<10&&z>-8&&z<3)||Math.hypot(x+11.5,z+14)<4||lakeDistance(x,z)<2.5||surfaceY(x,z)>9||roadSamples.some(p=>Math.hypot(p.x-x,p.z-z)<4))continue;
+    if((x> -55&&x<26&&z> -40&&z<26&&(x< -51||x>22||z< -36||z>22))||(Math.hypot(x-11,z+8)<4)||(Math.hypot(x-14,z+20)<4)||(Math.hypot(x+17,z+26)<4)||(Math.hypot(x+5,z+29)<4)||(x>-32&&x< -6&&z>3&&z<22)||(x>-25&&x<22&&z>-37&&z< -25)||(x>0&&x<10&&z>-8&&z<3)||Math.hypot(x+11.5,z+14)<4||lakeDistance(x,z)<2.5||surfaceY(x,z)>9||roadSamples.some(p=>Math.hypot(p.x-x,p.z-z)<4))continue;
     if(x>70&&z>-40&&z<14)continue;
     if(worldColliders.some(o=>o.type==='circle'?Math.hypot(x-o.x,z-o.z)<o.r+1:Math.abs(x-o.x)<o.hx+1&&Math.abs(z-o.z)<o.hz+1))continue;
     if(sites.some(p=>Math.hypot(p.x-x,p.z-z)<1.1))continue;
@@ -1197,7 +1198,7 @@ installForest("models/model-35.glb",1);
    g.scene.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m&&m.map&&m.name==='Material'&&!m.transparent&&m.alphaTest===0)base=m;});
    if(!base){console.warn('RealGrass: no opaque ground texture found');return;}
    const tex=base.map.clone();tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(65,65);tex.offset.set(0,0);tex.rotation=0;tex.anisotropy=Math.min(mobileQuality?4:8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;
-   ground.material.map=tex;ground.material.needsUpdate=true;
+   ground.material.map=tex;ground.material.color.setRGB(.86,1,.78);ground.material.bumpMap=tex;ground.material.bumpScale=mobileQuality?.035:.065;ground.material.roughness=1;ground.material.needsUpdate=true;
   },e=>console.warn('RealGrass: previous terrain retained',e));
  }
  installRealGrass82();
