@@ -9,9 +9,17 @@ window.MirWarrior=(()=>{
  async function create(T,cfg){
   const g=await load(T);if(!T.SkeletonUtils)throw Error('SkeletonUtils no disponible');
   const model=T.SkeletonUtils.clone(g.scene),root=new T.Group(),holder=new T.Group();root.add(holder);holder.add(model);
-  model.updateMatrixWorld(true);const body=model.getObjectByName('Object_7')||model;
-  const b=new T.Box3().setFromObject(body),s=b.getSize(new T.Vector3());
-  if(s.z>s.y*1.35){model.rotation.x=-Math.PI/2;model.updateMatrixWorld(true);b.setFromObject(body);b.getSize(s);}
+  // Determine bounds from actual skinned vertices, not unposed geometry bounding boxes.
+  function posedBounds(){
+   model.updateMatrixWorld(true);const bounds=new T.Box3(),v=new T.Vector3();
+   model.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes.position)return;
+    if(o.isSkinnedMesh)o.skeleton.update();
+    const p=o.geometry.attributes.position;
+    for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(o.isSkinnedMesh)o.boneTransform(i,v);v.applyMatrix4(o.matrixWorld);bounds.expandByPoint(v);}
+   });return bounds;
+  }
+  // glTF is Y-up; preserve the authored root transform.
+  const b=posedBounds(),s=b.getSize(new T.Vector3());
   if(!Number.isFinite(s.y)||s.y<.001)throw Error('Dimensiones inválidas');
   const center=b.getCenter(new T.Vector3()),scale=2.05/s.y;holder.scale.setScalar(scale);holder.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);
   let original;const materials=[];model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;o.material=o.material.clone();materials.push(o.material);if(!original&&o.material.map)original=o.material.map;}});
@@ -30,7 +38,7 @@ window.MirWarrior=(()=>{
   const find=n=>Object.entries(bones).find(([k])=>k.includes(n))?.[1];
   const joints=['lthigh','rthigh','lcalf','rcalf','lupperarm','rupperarm','spine1'].map(find);
   const rest=joints.map(j=>j?.quaternion.clone());let phase=0;
-  function animate(dt,speed=0){phase+=dt*(speed>.75?9:6);const a=Math.min(1,speed),w=Math.sin(phase);const values=[w*.30*a,-w*.30*a,Math.max(0,-w)*.3*a,Math.max(0,w)*.3*a,-w*.16*a,w*.16*a,.012*Math.sin(phase*.4)];joints.forEach((j,i)=>{if(j&&rest[i])j.quaternion.copy(rest[i]).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),values[i]));});}
+  function animate(dt,speed=0){} // Verify authored pose before enabling animation. 
   function dispose(){materials.forEach(m=>m.dispose());tex?.dispose();}
   return {root,animate,recolor,dispose,originalClips:g.animations};
  }
