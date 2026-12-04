@@ -5,7 +5,7 @@ function load(path){if(!cache.has(path))cache.set(path,new Promise((ok,fail)=>lo
 const renderer=new T.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputEncoding=T.sRGBEncoding;renderer.setClearColor(0x1d252e);
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.02,50);camera.position.set(0,1.2,4);camera.lookAt(0,.9,0);scene.add(new T.HemisphereLight(0xfff5e3,0x596378,1.5));for(const p of [[3,5,4],[-3,3,-2]]){const l=new T.DirectionalLight(0xffffff,1.2);l.position.set(...p);scene.add(l);}
 const floor=new T.Mesh(new T.CylinderGeometry(.8,.85,.08,48),new T.MeshStandardMaterial({color:0x41464a}));floor.position.y=-.04;scene.add(floor);
-let hero,angle=0,serial=0,drag=false,lastX=0;function config(){return Object.fromEntries([...form.elements].filter(e=>e.name).map(e=>[e.name,e.type==='checkbox'?e.checked:e.value]));}
+let hero,angle=0,serial=0,drag=false,lastX=0;const zoom=document.getElementById('zoom');function cameraView(){const v=Number(zoom.value);camera.position.set(0,.98+v*.22,4-v*2.35);camera.lookAt(0,.9+v*.66,0);}zoom.addEventListener('input',cameraView);document.getElementById('front').onclick=()=>{angle=0;if(hero)hero.rotation.y=0;};document.getElementById('resetColors').onclick=()=>{for(const e of form.elements)if(e.type==='color')e.value='#ffffff';rebuild();};function config(){return Object.fromEntries([...form.elements].filter(e=>e.name).map(e=>[e.name,e.type==='checkbox'?e.checked:e.value]));}
 function remove(obj){if(!obj)return;scene.remove(obj);obj.traverse(o=>{if(o.isMesh){for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();o.geometry.dispose();}});}
 // Use the original bind-space geometry for a static preview. Outfits include their
 // own exposed arm/hand geometry; the superhero body must not remain underneath.
@@ -30,13 +30,26 @@ function copyMesh(o,group,kind,c,headOnly=false,slot=''){
   for(let i=0;i<indices.length;i+=3){const t=indices.slice(i,i+3);if(t.every(j=>weight(j)>.55))keep.push(...t);}
   geo.setIndex(keep);geo.clearGroups();
  }
+ if(c.pose==='relaxed'&&slot==='Arms'&&o.skeleton){
+ const p=geo.attributes.position,n=geo.attributes.normal,si=geo.attributes.skinIndex,sw=geo.attributes.skinWeight;
+ if(p&&si&&sw){const shoulders=['l','r'].map(side=>{const bone=o.skeleton.bones.find(b=>b.name==='upperarm_'+side);if(!bone)return null;return bone.getWorldPosition(new T.Vector3());});
+ const v=new T.Vector3(),nv=new T.Vector3(),out=new T.Vector3(),nn=new T.Vector3(),tmp=new T.Vector3(),zaxis=new T.Vector3(0,0,1);
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(n)nv.fromBufferAttribute(n,i);out.set(0,0,0);nn.set(0,0,0);let total=0;
+ for(let k=0;k<4;k++){const w=sw.array[i*4+k];if(!w)continue;const name=o.skeleton.bones[si.array[i*4+k]]?.name||'';const side=/_l$/.test(name)?0:/_r$/.test(name)?1:-1;const pivot=shoulders[side];const isArm=/upperarm|lowerarm|hand|thumb|index|middle|ring|pinky/.test(name);
+ const rad=pivot&&isArm?-Math.sign(pivot.x)*Math.PI*.40:0;
+ tmp.copy(v);if(rad)tmp.sub(pivot).applyAxisAngle(zaxis,rad).add(pivot);out.addScaledVector(tmp,w);
+ if(n){tmp.copy(nv);if(rad)tmp.applyAxisAngle(zaxis,rad);nn.addScaledVector(tmp,w);}total+=w;}
+ if(total>0){out.divideScalar(total);p.setXYZ(i,out.x,out.y,out.z);if(n){nn.normalize();n.setXYZ(i,nn.x,nn.y,nn.z);}}}
+ p.needsUpdate=true;if(n)n.needsUpdate=true;geo.computeBoundingBox();geo.computeBoundingSphere();}
+ }
  geo.deleteAttribute('skinIndex');geo.deleteAttribute('skinWeight');
  const mats=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{const mat=m.clone();if(kind==='hair'){if(c.hairColor!=='#ffffff'){mat.color.set(c.hairColor);mat.map=neutralMap(mat.map);}}else if(kind==='eyes'){mat.color.multiply(new T.Color(c.eyeColor));}else if(kind==='cloth'&&!/regular/i.test(mat.name)){const tint=c[slot+'Color']||c.clothColor||'#ffffff';if(tint!=='#ffffff'){mat.map=neutralMap(mat.map);mat.color.set(tint);}}return mat;});
- const m=new T.Mesh(geo,mats.length===1?mats[0]:mats);m.frustumCulled=false;group.add(m);return m;
+ const m=new T.Mesh(geo,mats.length===1?mats[0]:mats);m.userData.slot=slot;m.frustumCulled=false;group.add(m);return m;
 }
 async function rebuild(){const token=++serial,c=config();status.textContent='Cargando personaje y prendas…';const group=new T.Group();try{
  const outfitPath='models/modular/fantasy_outfits/Exports/glTF (Godot-Unreal)/Outfits/';
  const paths=[['base',base+'Base Characters/Godot - UE/Superhero_'+c.sex+'_FullBody.gltf'],...new Set(['Body','Arms','Legs','Feet'].map(k=>c[k]).concat(c.shoulders||c.hood?['Ranger']:[]))].map(x=>typeof x==='string'?['outfit',outfitPath+c.sex+'_'+x+'.gltf',x]:x);
+ if(c.sex==='Male'&&c.beard)paths.push(['beard',base+'Hairstyles/Origin at 0/glTF (Godot)/Hair_Beard.gltf']);
  if(c.hair!=='none'&&!c.hood)paths.push(['hair',base+'Hairstyles/Origin at 0/glTF (Godot)/'+c.hair+'.gltf']);
  const assets=await Promise.all(paths.map(async ([kind,path,set])=>[kind,await load(path),set]));if(token!==serial)return;
  let headTop=null,headCenter=null,headBounds=null;
@@ -52,6 +65,7 @@ async function rebuild(){const token=++serial,c=config();status.textContent='Car
     const m=copyMesh(o,group,'cloth',c,false,'shoulders');
     if(m){m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;if(b.min.x>0||b.max.x<0){const mirror=new T.Mesh(m.geometry.clone(),Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone());mirror.scale.x=-1;mirror.frustumCulled=false;group.add(mirror);}}
    }
+  }else if(kind==='beard'){copyMesh(o,group,'hair',c);
   }else if(kind==='hair'){
    const m=copyMesh(o,group,'hair',c);if(m&&Number.isFinite(headTop)){const b=new T.Box3().setFromObject(m);const hc=b.getCenter(new T.Vector3()),hs=b.getSize(new T.Vector3());const target=headBounds.getSize(new T.Vector3());
  // Expand the hair cap slightly around its own center, without moving the lower tips excessively.
@@ -61,10 +75,10 @@ async function rebuild(){const token=++serial,c=config();status.textContent='Car
  m.position.x=headCenter.x-hc.x;m.position.z=(headCenter.z-hc.z)*.22;}
   }
  });}
-group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');const scale=1.8/size.y;const root=new T.Group();root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);root.rotation.y=angle;remove(hero);hero=root;scene.add(root);status.textContent='Vista previa lista · v142';
+group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');const scale=1.8/size.y;const root=new T.Group();root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);root.rotation.y=angle;remove(hero);hero=root;scene.add(root);status.textContent='Vista previa lista · v143';
 }catch(e){console.error(e);remove(group);if(token===serial)status.textContent='No se pudo cargar una pieza. Comprueba los recursos y prueba otra combinación.';}}
 try{const saved=JSON.parse(localStorage.getItem('mirModular139')||'null');if(saved){for(const slot of ['Body','Arms','Legs','Feet','shoulders','hood'])if(saved[slot+'Color']===undefined)saved[slot+'Color']=saved.clothColor||'#ffffff';}if(saved)for(const e of form.elements)if(e.name&&saved[e.name]!==undefined){if(e.type==='checkbox')e.checked=!!saved[e.name];else e.value=saved[e.name];}}catch(e){}
 form.addEventListener('change',rebuild);form.addEventListener('input',e=>{if(e.target.type==='color')rebuild();});form.addEventListener('submit',e=>{e.preventDefault();try{localStorage.setItem('mirModular139',JSON.stringify(config()));status.textContent='Apariencia guardada en este navegador.';}catch(e){status.textContent='No se pudo guardar.';}});
 canvas.onpointerdown=e=>{drag=true;lastX=e.clientX;canvas.setPointerCapture(e.pointerId);};canvas.onpointermove=e=>{if(drag){angle+=(e.clientX-lastX)*.012;lastX=e.clientX;if(hero)hero.rotation.y=angle;}};canvas.onpointerup=canvas.onpointercancel=()=>{drag=false;};
-function tick(){const w=canvas.clientWidth,h=canvas.clientHeight;if(w&&h&&(canvas.width!==Math.round(w*renderer.getPixelRatio())||canvas.height!==Math.round(h*renderer.getPixelRatio()))){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}renderer.render(scene,camera);requestAnimationFrame(tick);}rebuild();tick();
+function tick(){const w=canvas.clientWidth,h=canvas.clientHeight;if(w&&h&&(canvas.width!==Math.round(w*renderer.getPixelRatio())||canvas.height!==Math.round(h*renderer.getPixelRatio()))){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}renderer.render(scene,camera);requestAnimationFrame(tick);}cameraView();rebuild();tick();
 })();
