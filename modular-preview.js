@@ -9,6 +9,16 @@ let hero,angle=0,serial=0,drag=false,lastX=0;function config(){return Object.fro
 function remove(obj){if(!obj)return;scene.remove(obj);obj.traverse(o=>{if(o.isMesh){for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();o.geometry.dispose();}});}
 // Use the original bind-space geometry for a static preview. Outfits include their
 // own exposed arm/hand geometry; the superhero body must not remain underneath.
+const neutralMaps=new WeakMap();
+function neutralMap(tex){
+ if(!tex?.image)return tex;if(neutralMaps.has(tex))return neutralMaps.get(tex);
+ const im=tex.image,canvas=document.createElement('canvas');canvas.width=im.width;canvas.height=im.height;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx||!canvas.width||!canvas.height)return tex;
+ try{ctx.drawImage(im,0,0);const data=ctx.getImageData(0,0,canvas.width,canvas.height),p=data.data;
+ for(let i=0;i<p.length;i+=4){const lum=.2126*p[i]+.7152*p[i+1]+.0722*p[i+2];const shade=Math.min(255,Math.round(92+lum*.64));p[i]=p[i+1]=p[i+2]=shade;}
+ ctx.putImageData(data,0,0);const result=tex.clone();result.image=canvas;result.needsUpdate=true;neutralMaps.set(tex,result);return result;
+ }catch(e){console.warn('Neutral texture',e);return tex;}
+}
 function copyMesh(o,group,kind,c,headOnly=false){
  const geo=o.geometry.clone();geo.applyMatrix4(o.matrixWorld);
  if(headOnly){
@@ -21,7 +31,7 @@ function copyMesh(o,group,kind,c,headOnly=false){
   geo.setIndex(keep);geo.clearGroups();
  }
  geo.deleteAttribute('skinIndex');geo.deleteAttribute('skinWeight');
- const mats=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{const mat=m.clone();if(kind==='hair'){mat.color.set(c.hairColor);if(c.hairColor!=='#ffffff')mat.map=null;}else if(kind==='eyes'){mat.color.multiply(new T.Color(c.eyeColor));}else if(kind==='cloth'&&!/regular/i.test(mat.name)){mat.color.multiply(new T.Color(c.clothColor));}return mat;});
+ const mats=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{const mat=m.clone();if(kind==='hair'){if(c.hairColor!=='#ffffff'){mat.color.set(c.hairColor);mat.map=neutralMap(mat.map);}}else if(kind==='eyes'){mat.color.multiply(new T.Color(c.eyeColor));}else if(kind==='cloth'&&!/regular/i.test(mat.name)){if(c.clothColor!=='#ffffff'){mat.map=neutralMap(mat.map);mat.color.set(c.clothColor);}}return mat;});
  const m=new T.Mesh(geo,mats.length===1?mats[0]:mats);m.frustumCulled=false;group.add(m);return m;
 }
 async function rebuild(){const token=++serial,c=config();status.textContent='Cargando personaje y prendas…';const group=new T.Group();try{
@@ -29,19 +39,24 @@ async function rebuild(){const token=++serial,c=config();status.textContent='Car
  const paths=[['base',base+'Base Characters/Godot - UE/Superhero_'+c.sex+'_FullBody.gltf'],...new Set(['Body','Arms','Legs','Feet'].map(k=>c[k]).concat(c.shoulders||c.hood?['Ranger']:[]))].map(x=>typeof x==='string'?['outfit',outfitPath+c.sex+'_'+x+'.gltf',x]:x);
  if(c.hair!=='none'&&!c.hood)paths.push(['hair',base+'Hairstyles/Origin at 0/glTF (Godot)/'+c.hair+'.gltf']);
  const assets=await Promise.all(paths.map(async ([kind,path,set])=>[kind,await load(path),set]));if(token!==serial)return;
- let headTop=null,headCenter=null;
+ let headTop=null,headCenter=null,headBounds=null;
  for(const [kind,asset,set] of assets){asset.scene.updateMatrixWorld(true);asset.scene.traverse(o=>{if(!o.isMesh)return;
   if(kind==='base'){
-   if(/superhero/i.test(o.name)){const m=copyMesh(o,group,'base',c,true);if(m){const b=new T.Box3().setFromObject(m);headTop=b.max.y;headCenter=b.getCenter(new T.Vector3());}}
+   if(/superhero/i.test(o.name)){const m=copyMesh(o,group,'base',c,true);if(m){const b=new T.Box3().setFromObject(m);headTop=b.max.y;headCenter=b.getCenter(new T.Vector3());headBounds=b.clone();}}
    else if(/eye|brow/i.test(o.name))copyMesh(o,group,/brow/i.test(o.name)?'hair':'eyes',c);
   }else if(kind==='outfit'){
    const n=o.name;let slot=/_(Body|Arms|Legs|Feet)(?:_|$)/.exec(n)?.[1];
    if(slot&&c[slot]===set||set==='Ranger'&&((c.shoulders&&/_Acc_/.test(n))||(c.hood&&/_Head_Hood/.test(n))))copyMesh(o,group,'cloth',c);
   }else if(kind==='hair'){
-   const m=copyMesh(o,group,'hair',c);if(m&&Number.isFinite(headTop)){const b=new T.Box3().setFromObject(m);m.position.y=headTop+.012-b.max.y;if(headCenter)m.position.x=headCenter.x-b.getCenter(new T.Vector3()).x;}
+   const m=copyMesh(o,group,'hair',c);if(m&&Number.isFinite(headTop)){const b=new T.Box3().setFromObject(m);const hc=b.getCenter(new T.Vector3()),hs=b.getSize(new T.Vector3());const target=headBounds.getSize(new T.Vector3());
+ // Expand the hair cap slightly around its own center, without moving the lower tips excessively.
+ const sx=Math.max(1.035,Math.min(1.20,target.x*1.04/Math.max(hs.x,.001))),sz=1.065;
+ m.geometry.translate(-hc.x,0,-hc.z);m.geometry.scale(sx,1,sz);m.geometry.translate(hc.x,0,hc.z);
+ m.position.y=headTop+(c.hair==='Hair_Buzzed'||c.hair==='Hair_BuzzedFemale'?.006:.026)-b.max.y;
+ m.position.x=headCenter.x-hc.x;m.position.z=(headCenter.z-hc.z)*.22;}
   }
  });}
-group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');const scale=1.8/size.y;const root=new T.Group();root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);root.rotation.y=angle;remove(hero);hero=root;scene.add(root);status.textContent='Vista previa lista · v140';
+group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');const scale=1.8/size.y;const root=new T.Group();root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);root.rotation.y=angle;remove(hero);hero=root;scene.add(root);status.textContent='Vista previa lista · v141';
 }catch(e){console.error(e);remove(group);if(token===serial)status.textContent='No se pudo cargar una pieza. Comprueba los recursos y prueba otra combinación.';}}
 try{const saved=JSON.parse(localStorage.getItem('mirModular139')||'null');if(saved)for(const e of form.elements)if(e.name&&saved[e.name]!==undefined){if(e.type==='checkbox')e.checked=!!saved[e.name];else e.value=saved[e.name];}}catch(e){}
 form.addEventListener('change',rebuild);form.addEventListener('input',e=>{if(e.target.type==='color')rebuild();});form.addEventListener('submit',e=>{e.preventDefault();try{localStorage.setItem('mirModular139',JSON.stringify(config()));status.textContent='Apariencia guardada en este navegador.';}catch(e){status.textContent='No se pudo guardar.';}});
