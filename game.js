@@ -643,6 +643,18 @@ let dragonkin=null,dragonkinMixer=null,dragonkinActions={},dragonkinCurrent='';
   model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
   model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=true;if(o.isSkinnedMesh)o.frustumCulled=false;}});
   player.traverse(o=>{if(o.isMesh)o.visible=false;});
+  // The scanned armor, cape and weapon are one welded surface. Preserve the bind pose
+  // with rigid root weights until a proper segmented rig can be authored.
+  model.traverse(o=>{
+   if(!o.isSkinnedMesh)return;
+   const rootIndex=o.skeleton.bones.findIndex(b=>b.name==='Root');
+   if(rootIndex<0)throw new Error('Lionheart root bone missing');
+   const joints=o.geometry.attributes.skinIndex,weights=o.geometry.attributes.skinWeight;
+   for(let j=0;j<joints.count;j++){joints.setXYZW(j,rootIndex,0,0,0);weights.setXYZW(j,1,0,0,0);}
+   joints.needsUpdate=true;weights.needsUpdate=true;
+  });
+  model.userData.rigidLionheart118=true;
+  model.userData.baseLionheartY=model.position.y;
   dragonkin=model;player.add(model);
   dragonkinMixer=new THREE.AnimationMixer(model);dragonkinActions={};dragonkinCurrent='';
   const names={idle:'Btl_Std01',walk:'Btl_Walk01',run:'Btl_Run01'};
@@ -651,9 +663,9 @@ let dragonkin=null,dragonkinMixer=null,dragonkinActions={},dragonkinCurrent='';
    if(clip)dragonkinActions[name]=dragonkinMixer.clipAction(clip);
   }
   player.userData.dragonkinReady=true;player.userData.lionheartReady=true;
-  refreshEquipmentVisual();setDragonkinAnimation('idle');
+  refreshEquipmentVisual();
   if(heroHealth?.group)heroHealth.group.position.y=2.45;
-  msg('Lionheart · modelo experimental');
+  msg('Lionheart · geometría protegida');
  },undefined,err=>{console.warn('Lionheart load failed; restoring Dragonkin',err);loadDragonkin();});
  }
 
@@ -1093,7 +1105,13 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
  lakeUniforms.time.value+=dt;lakeUniforms.eye.value.copy(camera.position);if(millMixer)millMixer.update(dt);updateMillWaterFX(dt);
 
  player.userData.attackAnim=Math.max(0,(player.userData.attackAnim||0)-dt);
- if(dragonkinMixer){
+ if(dragonkin?.userData.rigidLionheart118){
+  // Move the entire rigid model instead of bending the connected armor geometry.
+  dragonkinMixer.stopAllAction();
+  const speed=Math.hypot(ix,iy),phase=(player.userData.lionheartPhase118||0)+dt*(moving?9:2);
+  player.userData.lionheartPhase118=phase;
+  dragonkin.position.y=dragonkin.userData.baseLionheartY+(moving?Math.abs(Math.sin(phase))*.035:Math.sin(phase)*.006);
+ }else if(dragonkinMixer){
   dragonkinMixer.update(dt);
   if(player.userData.attackAnim>0&&!player.userData.lionheartReady)setDragonkinAnimation('attack');
   else if(moving){
