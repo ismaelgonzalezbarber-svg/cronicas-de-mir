@@ -230,7 +230,7 @@ function house(x,z,s=1){
 }
 // Traditional house removed; no collider created.
 // LXXVIII: one orange landmark and twelve spaced pink trees outside the walls.
-tree(-11.5,-14,3.2);
+tree(-11.5,-14,4.64);
 for(const [x,z,k] of [[-65,-34,1.25],[-64,-12,1.4],[-65,13,1.3],[-62,40,1.45],[-38,49,1.3],[-14,52,1.4],[10,51,1.25],[33,55,1.35],[-38,-59,1.3],[-13,-58,1.4],[13,-59,1.25],[38,-57,1.35]])tree(x,z,k);
 
 // Open village: no perimeter meshes or invisible wall colliders.
@@ -879,11 +879,11 @@ function damageEnemy(entity,amount){
  if(entity!==boss&&entity.userData.golemMixer)playGolemAction(entity,'damage',true);
  if(entity.userData.hp<=0)defeat(entity);
 }
-function attack(){if(attackCD>0||energy76<8)return;energy76-=8;player.userData.attackAnim=.42;attackCD=.58;const m=(target&&target.userData.alive&&player.position.distanceTo(target.position)<4.2)?target:nearest(4.2);if(!m){msg('Acércate a un enemigo');return}damageEnemy(m,p.damage);const dir=new THREE.Vector3().subVectors(m.position,player.position).normalize();m.position.addScaledVector(dir,.22);if(m.userData.hp>0)msg('¡Impacto!')}
+function attack(){if(attackCD>0||energy76<8)return;energy76-=8;player.userData.skillAnim128=-1;player.userData.attackAnim=.42;attackCD=.58;const m=(target&&target.userData.alive&&player.position.distanceTo(target.position)<4.2)?target:nearest(4.2);if(!m){msg('Acércate a un enemigo');return}damageEnemy(m,p.damage);const dir=new THREE.Vector3().subVectors(m.position,player.position).normalize();m.position.addScaledVector(dir,.22);if(m.userData.hp>0)msg('¡Impacto!')}
 const skills76=[{name:'Corte del Dragón',cd:5,cost:12,range:6,mult:2.4,color:0xffc34d},{name:'Torbellino espiritual',cd:8,cost:18,range:5,mult:1.8,color:0x50caff},{name:'Protección ancestral',cd:15,cost:15,range:0,mult:0,color:0x83ffad},{name:'Furia del Dragón',cd:30,cost:30,range:9,mult:4,color:0xff5533}];
 const cooldown76=[0,0,0,0];let shield76=0,energy76=100,tick76=0;
 function skillRank76(){return 1+Math.floor((p.lvl-1)/10)}
-function cast76(i){const a=skills76[i];if(!a||cooldown76[i]>0||document.getElementById('modal').style.display==='flex')return;if(p.mp<a.cost)return msg('Maná insuficiente');if(i!==2&&safeVillage(player.position.x,player.position.z))return msg('Zona segura');const enemies=[...mobs,...(boss?[boss]:[])].filter(m=>m.userData.alive&&m.position.distanceTo(player.position)<=a.range&&!safeVillage(m.position.x,m.position.z));if(i!==2&&!enemies.length)return msg('No hay enemigos cerca');p.mp-=a.cost;cooldown76[i]=a.cd;player.userData.attackAnim=.55;if(i===2)shield76=6;else{enemies.sort((x,y)=>x.position.distanceTo(player.position)-y.position.distanceTo(player.position));const hits=i===0?[enemies[0]]:enemies;for(const m of hits)damageEnemy(m,p.damage*a.mult*(1+.05*(skillRank76()-1)));}const ring=new THREE.Mesh(new THREE.TorusGeometry(i===2?.75:Math.max(1,a.range*.35),.075,8,48),new THREE.MeshBasicMaterial({color:a.color,transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=Math.PI/2;ring.position.copy(player.position);ring.position.y+=i===2?1:.25;scene.add(ring);combatEffects.push({mesh:ring,life:.65,maxLife:.65});msg(a.name);hud();save();}
+function cast76(i){const a=skills76[i];if(!a||cooldown76[i]>0||document.getElementById('modal').style.display==='flex')return;if(p.mp<a.cost)return msg('Maná insuficiente');if(i!==2&&safeVillage(player.position.x,player.position.z))return msg('Zona segura');const enemies=[...mobs,...(boss?[boss]:[])].filter(m=>m.userData.alive&&m.position.distanceTo(player.position)<=a.range&&!safeVillage(m.position.x,m.position.z));if(i!==2&&!enemies.length)return msg('No hay enemigos cerca');p.mp-=a.cost;cooldown76[i]=a.cd;player.userData.skillAnim128=i;player.userData.attackAnim=.55;if(i===2)shield76=6;else{enemies.sort((x,y)=>x.position.distanceTo(player.position)-y.position.distanceTo(player.position));const hits=i===0?[enemies[0]]:enemies;for(const m of hits)damageEnemy(m,p.damage*a.mult*(1+.05*(skillRank76()-1)));}const ring=new THREE.Mesh(new THREE.TorusGeometry(i===2?.75:Math.max(1,a.range*.35),.075,8,48),new THREE.MeshBasicMaterial({color:a.color,transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=Math.PI/2;ring.position.copy(player.position);ring.position.y+=i===2?1:.25;scene.add(ring);combatEffects.push({mesh:ring,life:.65,maxLife:.65});msg(a.name);hud();save();}
 window.cast76=cast76;
 function tickSkills76(dt){shield76=Math.max(0,shield76-dt);p.mp=Math.min(p.maxMp,p.mp+dt*Math.max(2,p.maxMp*.025));energy76=Math.min(100,energy76+dt*12);for(let i=0;i<4;i++){cooldown76[i]=Math.max(0,cooldown76[i]-dt);const el=document.getElementById('cd76'+i);const v=cooldown76[i]>0?String(Math.ceil(cooldown76[i])):'';if(el.textContent!==v)el.textContent=v;document.getElementById('skill76'+i).disabled=cooldown76[i]>0;}tick76+=dt;if(tick76>.15){tick76=0;hud();document.getElementById('energy76').style.width=energy76+'%';}}
 function special(){if(specialCD>0)return;if(p.mp<18){msg('Energía insuficiente');return}p.mp-=18;specialCD=3.5;const m=(target&&target.userData.alive)?target:nearest(8);if(m){player.userData.attackAnim=.55;damageEnemy(m,p.damage*2.2);msg('¡Técnica especial!')}else msg('No hay enemigos cerca');hud()}
@@ -969,7 +969,7 @@ const mainNPC73=[makeVillager72('Liang','Equipamiento',-19,-26,0x405e83),makeVil
 const npcShops97=[
  {url:'models/casa%20comerciante.glb',x:-19,z:-31,width:10,height:11,rotation:Math.PI/2},
  {url:'models/puesto_alquimista_optimizado.glb',x:11,z:-8,width:4.2,height:3.675,rotation:0},
- {url:'models/casa%20maestro%20misiones.glb',x:14,z:-27,width:11,height:12,rotation:3*Math.PI/2}
+ {url:'models/tavern_medieval_house.glb',x:14,z:-29,width:16,height:16,rotation:Math.PI}
 ];
 function loadNPCShop97(i){
  if(i>=npcShops97.length)return;
@@ -991,7 +991,7 @@ function loadNPCShop97(i){
    model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=true;}});
    scene.add(root);root.updateMatrixWorld(true);
    const wb=new THREE.Box3().setFromObject(root),ws=wb.getSize(new THREE.Vector3()),wc=wb.getCenter(new THREE.Vector3());
-   worldColliders.push({type:'rect',x:wc.x,z:wc.z,hx:ws.x*.43,hz:ws.z*(i===0?.32:.43)});const front=i===1?-1:1;v.x=wc.x+(i===0?1.8:0);v.z=wc.z+front*ws.z*(i===0?.53:i===1?.36:.60)-(i===0?1.65:0);v.g.position.set(v.x,surfaceY(v.x,v.z),v.z);
+   worldColliders.push({type:'rect',x:wc.x,z:wc.z,hx:ws.x*.43,hz:ws.z*(i===0?.32:.43)});if(i!==2){const front=i===1?-1:1;v.x=wc.x+(i===0?1.8:0);v.z=wc.z+front*ws.z*(i===0?.53:.36)-(i===0?1.65:0);v.g.position.set(v.x,surfaceY(v.x,v.z),v.z);}
   }catch(e){console.warn('Establecimiento NPC',spec.url,e);}
   loadNPCShop97(i+1);
  },e=>{console.warn('Establecimiento NPC',spec.url,e);loadNPCShop97(i+1);});
@@ -1107,7 +1107,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
  lakeUniforms.time.value+=dt;lakeUniforms.eye.value.copy(camera.position);if(millMixer)millMixer.update(dt);updateMillWaterFX(dt);
 
  player.userData.attackAnim=Math.max(0,(player.userData.attackAnim||0)-dt);
- if(modularHero119){modularHero119.animate(dt,Math.min(1,Math.hypot(ix,iy)),player.userData.attackAnim);}
+ if(modularHero119){modularHero119.animate(dt,Math.min(1,Math.hypot(ix,iy)),player.userData.attackAnim,player.userData.skillAnim128??-1);}
  else if(dragonkin?.userData.rigidLionheart118){
   // Move the entire rigid model instead of bending the connected armor geometry.
   dragonkinMixer.stopAllAction();
@@ -1254,7 +1254,7 @@ async function enterModular119(config){
   player.userData.dragonkinReady=true;heroHealth.group.position.y=2.28;
   refreshEquipmentVisual();const label=document.getElementById('className');if(label)label.textContent=config.name+' · Guerrero';
   creatorOpen119=false;msg('Bienvenido, '+config.name);
- }catch(e){console.error('Warrior fallback',e);modularHero119=null;creatorOpen119=false;loadDragonkin();}
+ }catch(e){console.error('Warrior fallback',e);modularHero119=null;creatorOpen119=false;const oldSword=player.userData.animParts?.sword;if(oldSword)oldSword.visible=false;}
 }
 try{window.MirCreator.open(THREE,enterModular119);}catch(e){console.error('Character creator fallback',e);enterModular119(window.MirCharacter?.defaults||{});}
 
