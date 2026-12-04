@@ -11,7 +11,7 @@ window.MirWarrior=(()=>{
   model.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
    const clone=m=>{const c=m.clone();materials.set(c,c.color?.clone());return c;};o.material=Array.isArray(o.material)?o.material.map(clone):clone(o.material);
   });
-  model.updateMatrixWorld(true);const box=new T.Box3().setFromObject(model),sz=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3());if(!Number.isFinite(sz.y)||sz.y<.001)throw Error('Invalid character dimensions');const f=2.05/sz.y;pivot.scale.setScalar(f);pivot.position.set(-c.x*f,-box.min.y*f,-c.z*f);
+  model.updateMatrixWorld(true);const box=new T.Box3().setFromObject(model),sz=box.getSize(new T.Vector3()),c=box.getCenter(new T.Vector3());if(!Number.isFinite(sz.y)||sz.y<.001)throw Error('Invalid character dimensions');const f=1.80/sz.y;pivot.scale.setScalar(f);pivot.position.set(-c.x*f,-box.min.y*f,-c.z*f);
   const hand=model.getObjectByName('RightHand'),socket=new T.Group();socket.name='EquipmentSocket';if(hand)hand.add(socket);
   // Fit separate boot halves to the original foot joints in the bind pose.
   const bootMaterials=new Map();
@@ -26,17 +26,17 @@ window.MirWarrior=(()=>{
      if(!part.attributes.normal)part.computeVertexNormals();const mat=(Array.isArray(o.material)?o.material[0]:o.material).clone();bootMaterials.set(mat,mat.color?.clone());const mesh=new T.Mesh(part,mat);mesh.castShadow=true;mesh.receiveShadow=true;halves[side].add(mesh);
     }geo.dispose();
    });
-   const feet=['Left','Right'].map(side=>({foot:model.getObjectByName(side+'Foot'),toe:model.getObjectByName(side+'Toe_End')}));feet.sort((a,b)=>a.foot.getWorldPosition(new T.Vector3()).x-b.foot.getWorldPosition(new T.Vector3()).x);
-   for(let i=0;i<2;i++){const {foot,toe}=feet[i],half=halves[i];if(!foot||!toe||!half.children.length)continue;const b=new T.Box3().setFromObject(half),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(size[forward]<.0001)continue;
+   const feet=['Left','Right'].map(side=>({foot:model.getObjectByName(side+'Foot'),toe:model.getObjectByName(side+'Toe_End')}));feet.splice(0,feet.length,...feet.filter(a=>a.foot&&a.toe));feet.sort((a,b)=>a.foot.getWorldPosition(new T.Vector3()).x-b.foot.getWorldPosition(new T.Vector3()).x);
+   for(let i=0;i<feet.length;i++){const {foot,toe}=feet[i],half=halves[i];if(!foot||!toe||!half.children.length)continue;const b=new T.Box3().setFromObject(half),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(size[forward]<.0001)continue;
     const ankle=foot.getWorldPosition(new T.Vector3()),tip=toe.getWorldPosition(new T.Vector3()),dir=tip.clone().sub(ankle);dir.y=0;const len=dir.length();if(len<.001)continue;dir.normalize();
-    const fit=new T.Group();fit.add(half);half.position.set(-center.x,-b.min.y,-center.z);const scale=(len*1.35)/size[forward];fit.scale.setScalar(scale);fit.rotation.y=Math.atan2(dir.x,dir.z)-(forward==='x'?Math.PI/2:0);fit.position.copy(ankle).addScaledVector(dir,len*.32);fit.position.y=box.min.y*f+pivot.position.y+.008;root.add(fit);root.updateMatrixWorld(true);foot.attach(fit);
+    const fit=new T.Group();fit.add(half);half.position.set(-center.x,-b.min.y,-center.z);const scale=(len*1.90)/size[forward];fit.scale.setScalar(scale);fit.rotation.y=Math.atan2(dir.x,dir.z)-(forward==='x'?Math.PI/2:0);fit.position.copy(ankle).addScaledVector(dir,len*.58);fit.position.y=box.min.y*f+pivot.position.y+.008;root.add(fit);root.updateMatrixWorld(true);foot.attach(fit);
    }
   }catch(e){console.warn('Boot fitting trial',e);}
   const mixer=new T.AnimationMixer(model),actions={};
   for(const clip of g.animations){if(!clip.duration)continue;const copy=clip.clone();for(const tr of copy.tracks){if(/^Hips\.position$/.test(tr.name)){const v=tr.values;for(let i=0;i<v.length;i+=3){v[i]=v[0];v[i+2]=v[2];}}}actions[clip.name]=mixer.clipAction(copy);}
   const idle='StandingIdleUnarmed',combatIdle='SwordAndShieldIdle',walk='SwordAndShieldWalk',run='RunningWithASwordInTheRightHand',gestures=['SwordAndShieldHighAttack','SwordAndShieldLowAttack','SwordAndShieldCrossSlash'],skills=['OneHandedSwordComboAttack','GreatSwordSpellCasting','SwordAndShieldBlockIdle','SwordAndShieldPoweringUp'];
   let current='',remaining=0,last=0,seq=0,combat=0;
-  function play(name,once=false){const a=actions[name]||actions.StandingIdleUnarmed;if(!a||(!once&&current===name))return;const old=actions[current];if(old&&old!==a)old.stop();a.reset();a.setEffectiveWeight(1);a.setEffectiveTimeScale(once?Math.max(1,a.getClip().duration/.65):1);a.setLoop(once?T.LoopOnce:T.LoopRepeat,once?1:Infinity);a.clampWhenFinished=once;a.play();current=name;}
+  function play(name,once=false){const resolved=actions[name]?name:'StandingIdleUnarmed';const a=actions[resolved];if(!a||(!once&&current===resolved))return;const old=actions[current];if(old&&old!==a)old.stop();a.reset();a.setEffectiveWeight(1);a.setEffectiveTimeScale(once?Math.max(1,a.getClip().duration/.65):1);a.setLoop(once?T.LoopOnce:T.LoopRepeat,once?1:Infinity);a.clampWhenFinished=once;a.play();current=resolved;}
   function animate(dt,speed=0,gesture=0,skill=-1,safe=true){combat=Math.max(0,combat-dt);if(gesture>0&&!safe)combat=3;if(gesture>0&&(last<=0||gesture>last+.1)){play(skill>=0?skills[skill%skills.length]:gestures[seq++%gestures.length],true);remaining=.65;}last=gesture;remaining=Math.max(0,remaining-dt);if(!remaining)play(speed>.75?run:speed>.08?walk:(!safe&&combat>0?combatIdle:idle));mixer.update(dt);}
   function recolor(config){for(const [m,c] of materials){const key=({Armor:'armor',leg_armor:'legs',Arm_Armor:'arms',cuirass:'cuirass',sock:'sock',SHORT_TRIBAL_BRAIDS_HAIR_0009_Hair:'hair'})[m.name];if(c&&key)m.color.copy(c).multiply(new T.Color(config[key]||'#ffffff'));}for(const [m,c] of bootMaterials)if(c)m.color.copy(c).multiply(new T.Color(config.boots||'#ffffff'));}
   recolor(cfg);play(idle);function dispose(){mixer.stopAllAction();mixer.uncacheRoot(model);for(const m of materials.keys())m.dispose();for(const m of bootMaterials.keys())m.dispose();root.traverse(o=>{if(o.isMesh&&bootMaterials.has(o.material))o.geometry.dispose();});}
