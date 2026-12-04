@@ -629,6 +629,33 @@ let dragonkin=null,dragonkinMixer=null,dragonkinActions={},dragonkinCurrent='';
    msg('Error al preparar el Dragonkin; se mantiene el guerrero provisional');
   }
  }
+ function loadLionheart117(){
+ const loader=new THREE.GLTFLoader();
+ loader.load('models/lionheart_experimental.glb',gltf=>{
+  const model=gltf.scene;
+  model.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+  const clips=gltf.animations||[];
+  if(!Number.isFinite(size.y)||size.y<.001||!clips.some(c=>/idle/i.test(c.name))||!clips.some(c=>/walk/i.test(c.name))){
+   console.warn('Lionheart: invalid model or missing locomotion clips');loadDragonkin();return;
+  }
+  const scale=2.05/size.y;
+  model.scale.setScalar(scale);model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+  model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=true;if(o.isSkinnedMesh)o.frustumCulled=false;}});
+  player.traverse(o=>{if(o.isMesh)o.visible=false;});
+  dragonkin=model;player.add(model);
+  dragonkinMixer=new THREE.AnimationMixer(model);dragonkinActions={};dragonkinCurrent='';
+  const names={idle:'Btl_Std01',walk:'Btl_Walk01',run:'Btl_Run01'};
+  for(const [kind,name] of Object.entries(names)){
+   const clip=clips.find(c=>new RegExp(kind,'i').test(c.name));
+   if(clip)dragonkinActions[name]=dragonkinMixer.clipAction(clip);
+  }
+  player.userData.dragonkinReady=true;player.userData.lionheartReady=true;
+  refreshEquipmentVisual();setDragonkinAnimation('idle');
+  if(heroHealth?.group)heroHealth.group.position.y=2.45;
+  msg('Lionheart · modelo experimental');
+ },undefined,err=>{console.warn('Lionheart load failed; restoring Dragonkin',err);loadDragonkin();});
+ }
 
 let chosen='warrior',p={hp:125,maxHp:125,mp:45,maxMp:45,lvl:1,xp:0,next:100,gold:0,pots:3,damage:23,skillPoints:0},kills=0,questKills=0,target=null;
 function makeHealthBar(parent,y,width=1.35){
@@ -1068,9 +1095,10 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
  player.userData.attackAnim=Math.max(0,(player.userData.attackAnim||0)-dt);
  if(dragonkinMixer){
   dragonkinMixer.update(dt);
-  if(player.userData.attackAnim>0)setDragonkinAnimation('attack');
+  if(player.userData.attackAnim>0&&!player.userData.lionheartReady)setDragonkinAnimation('attack');
   else if(moving){
-   if(Object.keys(dragonkinActions).some(n=>/Btl_Walk01$/.test(n)))setDragonkinAnimation('walk');
+   if(player.userData.lionheartReady&&Math.hypot(ix,iy)>.75&&dragonkinActions.Btl_Run01)setDragonkinAnimation('run');
+   else if(Object.keys(dragonkinActions).some(n=>/Btl_Walk01$/.test(n)))setDragonkinAnimation('walk');
    else if(Object.keys(dragonkinActions).some(n=>/Btl_Run01$/.test(n)))setDragonkinAnimation('run');
    else setDragonkinAnimation('idle');
   }else setDragonkinAnimation('idle');
@@ -1196,7 +1224,7 @@ function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMa
 window.addEventListener('resize',resize);
 try{const d=JSON.parse(localStorage.getItem('mirWorld3D'));if(d){Object.assign(p,d.p);kills=d.kills||0;questKills=d.questKills||0}}catch(e){} if(!Array.isArray(p.inventory))p.inventory=[];ensureEquipment();recalcEquipment();refreshEquipmentVisual();
 hud();load.textContent='Mundo preparado. ¡Adéntrate en el entorno!';document.getElementById('loading').style.display='none';
-let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;update(dt);renderer.render(scene,camera);requestAnimationFrame(loop)}loadDragonkin();
+let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;update(dt);renderer.render(scene,camera);requestAnimationFrame(loop)}loadLionheart117();
 
 function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  try{
