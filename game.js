@@ -235,45 +235,67 @@ for(const [x,z,k] of [[-65,-34,1.25],[-64,-12,1.4],[-65,13,1.3],[-62,40,1.45],[-
 
 // Open village: no perimeter meshes or invisible wall colliders.
 const villageWalls71=[[-53,-38,24,-38],[-53,-38,-53,24],[-53,24,24,24],[24,-38,24,-18],[24,-10,24,24]];
-parseEmbeddedGLB('models/stone_wall.glb',g=>{
- const source=new THREE.Group();source.add(g.scene);source.updateMatrixWorld(true);
- let bounds=new THREE.Box3().setFromObject(source),size=bounds.getSize(new THREE.Vector3());
- if(size.z>size.x){g.scene.rotation.y+=Math.PI/2;source.updateMatrixWorld(true);bounds=new THREE.Box3().setFromObject(source);size=bounds.getSize(new THREE.Vector3());}
- if(![size.x,size.y,size.z].every(v=>Number.isFinite(v)&&v>0))return;
- // Bake the original front-facing stone geometry into a clean rectangular tile.
- const height=3.8,thick=Math.max(.65,Math.min(1.25,size.z*height/size.y)),tile=height*1.35;
- const bake=new THREE.WebGLRenderTarget(1024,1024,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
- const bakeScene=new THREE.Scene();bakeScene.background=new THREE.Color(0x858078);bakeScene.add(source);
- source.traverse(o=>{if(!o.isMesh)return;const convert=m=>new THREE.MeshBasicMaterial({map:m.map||null,color:m.color||0xffffff,side:THREE.DoubleSide});o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);});
- const center=bounds.getCenter(new THREE.Vector3());
- // Crop away the outer posts and top/bottom trim, retaining the authored UV orientation.
- const halfW=size.x*.29,halfH=size.y*.36;
- const cam=new THREE.OrthographicCamera(-halfW,halfW,halfH,-halfH,.01,Math.max(100,size.z*10+size.x*4));
- cam.position.set(center.x,center.y,bounds.max.z+Math.max(size.x,size.y)*2);cam.lookAt(center);
- const previous=renderer.getRenderTarget(),oldTone=renderer.toneMapping;renderer.toneMapping=THREE.NoToneMapping;
- renderer.setRenderTarget(bake);renderer.render(bakeScene,cam);
- const pixels=new Uint8Array(1024*1024*4);renderer.readRenderTargetPixels(bake,0,0,1024,1024,pixels);renderer.setRenderTarget(previous);renderer.toneMapping=oldTone;bake.dispose();
- const stoneCanvas=document.createElement('canvas');stoneCanvas.width=stoneCanvas.height=1024;const ctx=stoneCanvas.getContext('2d'),img=ctx.createImageData(1024,1024);
- for(let y=0;y<1024;y++)img.data.set(pixels.subarray((1023-y)*4096,(1024-y)*4096),y*4096);
- ctx.putImageData(img,0,0);
- const stoneMap=new THREE.CanvasTexture(stoneCanvas);stoneMap.wrapS=stoneMap.wrapT=THREE.RepeatWrapping;stoneMap.encoding=THREE.LinearEncoding;stoneMap.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
- for(const [x,z,u,v] of villageWalls71){
-  const length=Math.hypot(u-x,v-z),horizontal=z===v,extra=thick*.5;
-  const startExtra=(x===24&&z===-10)?0:extra,endExtra=(u===24&&v===-18)?0:extra;
-  const span=length+startExtra+endExtra,dx=(u-x)/length,dz=(v-z)/length;
-  const cx=(x+u)/2+dx*(endExtra-startExtra)/2,cz=(z+v)/2+dz*(endExtra-startExtra)/2;
-  const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95});
-  const map=stoneMap.clone();map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(span/tile,1);map.offset.set(0,0);map.needsUpdate=true;material.map=map;
-  const cap=material.clone();cap.map=stoneMap.clone();cap.map.wrapS=cap.map.wrapT=THREE.RepeatWrapping;cap.map.repeat.set(span/tile,1);cap.map.needsUpdate=true;
-  const endMat=material.clone();endMat.map=stoneMap;
-  const geo=new THREE.BoxGeometry(span,height,thick,Math.ceil(span/1.5),1,1);
-  const pos=geo.attributes.position,angle=-Math.atan2(v-z,u-x);
-  for(let i=0;i<pos.count;i++){const lx=pos.getX(i),lz=pos.getZ(i),wx=cx+Math.cos(angle)*lx+Math.sin(angle)*lz,wz=cz-Math.sin(angle)*lx+Math.cos(angle)*lz;if(pos.getY(i)<0)pos.setY(i,Math.min(-height/2,landHeight(wx,wz)-height/2-.15));}
-  pos.needsUpdate=true;geo.computeVertexNormals();
-  const wall=new THREE.Mesh(geo,[endMat,endMat,cap,cap,material,material]);wall.rotation.y=angle;wall.position.set(cx,height/2-.12,cz);wall.castShadow=!mobileQuality;wall.receiveShadow=true;scene.add(wall);
-  worldColliders.push({type:'rect',x:cx,z:cz,hx:horizontal?span/2:thick/2,hz:horizontal?thick/2:span/2});
+// Wooden fence and original open gate, extracted from the uploaded GLB.
+parseEmbeddedGLB('models/fence_and_gate_wood.glb',g=>{
+ let mesh=null;g.scene.traverse(o=>{if(o.isMesh&&!mesh)mesh=o;});
+ if(!mesh||!mesh.geometry.index)return;
+ // The authored mesh uses X for thickness, Y for length and Z for height.
+ // Separate the timber pieces by welded connectivity, retaining original UVs.
+ const geo=mesh.geometry,p=geo.attributes.position,uv=geo.attributes.uv,idx=geo.index;
+ const parent=Array.from({length:p.count},(_,i)=>i),keys=new Map();
+ function root(i){while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;}
+ function join(a,b){parent[root(a)]=root(b);}
+ for(let j=0;j<p.count;j++){
+  const key=[p.getX(j),p.getY(j),p.getZ(j)].map(v=>v.toFixed(5)).join(',');
+  if(keys.has(key))join(j,keys.get(key));else keys.set(key,j);
  }
-},err=>console.warn('Muralla de piedra:',err));
+ for(let j=0;j<idx.count;j+=3){join(idx.getX(j),idx.getX(j+1));join(idx.getX(j),idx.getX(j+2));}
+ const components=new Map();
+ for(let j=0;j<p.count;j++){const r=root(j);if(!components.has(r))components.set(r,[]);components.get(r).push(j);}
+ // Gate posts and crossbeam occupy Y=5.68..11.44 and rise above the low fence.
+ const gateRoots=new Set(),fenceRoots=new Set();
+ for(const [r,ids] of components){
+  const lo=Math.min(...ids.map(j=>p.getY(j))),hi=Math.max(...ids.map(j=>p.getY(j))),top=Math.max(...ids.map(j=>p.getZ(j)));
+  if(top>4)gateRoots.add(r);
+  else if(lo>=.19&&hi<=2.18&&top<1.6)fenceRoots.add(r);
+  else if(lo<.02&&hi<.23)fenceRoots.add(r);
+ }
+ // Use the first complete low fence bay (two posts and two rails).
+ if(gateRoots.size!==5||fenceRoots.size<4){console.warn('Fence mesh layout changed');return;}
+ function section(roots,origin){
+  const pp=[],tt=[];
+  for(let j=0;j<idx.count;j+=3){
+   if(!roots.has(root(idx.getX(j))))continue;
+   // Swap axes (negative thickness keeps triangle winding).
+   for(let k=0;k<3;k++){
+    const a=idx.getX(j+k);pp.push(p.getY(a)-origin,p.getZ(a),-p.getX(a)+.116);
+    tt.push(uv.getX(a),uv.getY(a));
+   }
+  }
+  const b=new THREE.BufferGeometry();b.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));b.setAttribute('uv',new THREE.Float32BufferAttribute(tt,2));b.computeVertexNormals();return b;
+ }
+ const gateGeo=section(gateRoots,8.5524),fenceGeo=section(fenceRoots,1.0873);
+ const material=mesh.material;
+ const gateScale=8/5.20, fenceHeight=3.8, sy=fenceHeight/1.54;
+ // Preserve original gate proportions while matching the existing eight-unit opening.
+ const gate=new THREE.Mesh(gateGeo,material);gate.scale.set(gateScale,gateScale,gateScale);
+ gate.rotation.y=-Math.PI/2;gate.position.set(24,surfaceY(24,-14),-14);
+ gate.castShadow=!mobileQuality;gate.receiveShadow=true;scene.add(gate);
+ // Repeat authentic fence bays along the previous perimeter; no gate in the repeated pieces.
+ for(const [x,z,u,v] of villageWalls71){
+  const length=Math.hypot(u-x,v-z),horizontal=z===v,n=Math.ceil(length/4.5),step=length/n;
+  for(let j=0;j<n;j++){
+   const t=(j+.5)/n,cx=x+(u-x)*t,cz=z+(v-z)*t;
+   const f=new THREE.Mesh(fenceGeo,material);f.scale.set(step/2.1746,sy,sy);
+   f.rotation.y=-Math.atan2(v-z,u-x);f.position.set(cx,surfaceY(cx,cz)-.03,cz);
+   f.castShadow=!mobileQuality;f.receiveShadow=true;scene.add(f);
+  }
+  const thick=.65,cx=(x+u)/2,cz=(z+v)/2;
+  worldColliders.push({type:'rect',x:cx,z:cz,hx:horizontal?length/2:thick/2,hz:horizontal?thick/2:length/2});
+ }
+ // Gate posts are solid, but the center stays open.
+ for(const z of [-17.85,-10.15])worldColliders.push({type:'rect',x:24,z,hx:.35,hz:.35});
+},err=>console.warn('Valla de madera:',err));
 
 // Village boundary marker beside the existing road.
 const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=256;const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='#503821';signCtx.fillRect(0,0,512,256);signCtx.strokeStyle='#c9a76b';signCtx.lineWidth=12;signCtx.strokeRect(12,12,488,232);signCtx.fillStyle='#fff0cc';signCtx.textAlign='center';signCtx.font='bold 38px sans-serif';signCtx.fillText('ALDEA ORIENTAL',256,88);signCtx.font='30px sans-serif';signCtx.fillText('← Aldea segura',256,140);signCtx.fillText('Tierras salvajes →',256,195);const signTex=new THREE.CanvasTexture(signCanvas);
