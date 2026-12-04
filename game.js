@@ -1228,25 +1228,25 @@ installForest("models/model-35.glb",1);
  }
  installSmallPlants81();
  // Real grass: use the opaque ground material from the supplied GLB, not its 2000 individual cards.
- function installBermudaGrass113(){
+ function installForestGround114(){
  const material=ground.material,loader=new THREE.TextureLoader();
  const repeat=95; // approximately four world units per tile
  function loadGrass(suffix,field,srgb){
-  loader.load('textures/cesped/grass_bermuda_01_'+suffix+'_2k.jpg',tex=>{
+  loader.load('textures/cesped/forest_leaves_02_'+suffix+'_2k.jpg',tex=>{
    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
    tex.repeat.set(repeat,repeat);
    tex.anisotropy=Math.min(mobileQuality?4:8,renderer.capabilities.getMaxAnisotropy());
-   if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setRGB(.82,.86,.80);}
+   if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setHex(0xffffff);}
    material[field]=tex;material.needsUpdate=true;
-  },undefined,()=>console.warn('Bermuda Grass texture unavailable:',suffix));
+  },undefined,()=>console.warn('Forest Leaves texture unavailable:',suffix));
  }
  material.bumpMap=null;material.roughness=1;
  material.normalScale.set(mobileQuality?.4:.65,mobileQuality?.4:.65);
- loadGrass('diff','map',true);
+ loadGrass('diffuse','map',true);
  loadGrass('nor_gl','normalMap',false);
  loadGrass('rough','roughnessMap',false);
  }
- installBermudaGrass113();
+ installForestGround114();
 
 requestAnimationFrame(loop);
 } catch(err) {
