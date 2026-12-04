@@ -19,16 +19,14 @@ window.MirWarrior=(()=>{
   // Equip the digital prop on the existing animated right-hand bone.
   if(hand){
    try{
-    const asset=await new Promise((resolve,reject)=>new T.GLTFLoader().load('models/fantasy_sword.glb',resolve,undefined,reject));
+    const asset=await new Promise((resolve,reject)=>new T.GLTFLoader().load('models/model-30.glb',resolve,undefined,reject));
     const prop=asset.scene,oriented=new T.Group();oriented.add(prop);oriented.updateMatrixWorld(true);
     let b=new T.Box3().setFromObject(oriented),sz=b.getSize(new T.Vector3());
-    if(sz.x>sz.y&&sz.x>=sz.z)prop.rotation.z+=Math.PI/2;
-    else if(sz.z>sz.y&&sz.z>sz.x)prop.rotation.x-=Math.PI/2;
     oriented.updateMatrixWorld(true);b.setFromObject(oriented);sz=b.getSize(new T.Vector3());
     if(sz.y>.001){
-     const center=b.getCenter(new T.Vector3());oriented.position.set(-center.x,-b.min.y-sz.y*.15,-center.z);
+     const center=b.getCenter(new T.Vector3());oriented.position.set(-center.x,-b.min.y-sz.y*.88,-center.z);
      hand.updateWorldMatrix(true,false);const ws=hand.getWorldScale(new T.Vector3());
-     socket.scale.setScalar(1.35/(sz.y*Math.max(Math.abs(ws.x),.000001)));
+     socket.scale.setScalar(1.65/(sz.y*Math.max(Math.abs(ws.x),.000001)));
      socket.rotation.z=Math.PI/2;socket.position.set(9,0,0);socket.add(oriented);
      prop.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
     }
@@ -38,9 +36,9 @@ window.MirWarrior=(()=>{
   for(const clip of g.animations){let lo=Infinity,hi=-Infinity;for(const tr of clip.tracks){if(tr.times.length){lo=Math.min(lo,tr.times[0]);hi=Math.max(hi,tr.times[tr.times.length-1]);}}if(!Number.isFinite(lo)||hi<=lo)continue;
    const clean=T.AnimationUtils.subclip(clip,clip.name,Math.floor(lo*30),Math.ceil(hi*30)+1,30);if(clean.duration>0)actions[clip.name]=mixer.clipAction(clean);
   }
-  const names=Object.keys(actions),find=re=>names.find(n=>re.test(n)),idle=find(/Btl_Std01$/)||names[0],walk=find(/Btl_Walk01$/),run=find(/Btl_Run01$/),attacks=names.filter(n=>/Btl_Atk0[1-4]$/.test(n)),skills=names.filter(n=>/Btl_Skl0[1-8]$/.test(n));
+  const names=Object.keys(actions),find=re=>names.find(n=>re.test(n)),idle=find(/Btl_Std01$/)||names[0],walk=find(/Btl_Walk01$/),run=find(/Btl_Run01$/),attacks=names.filter(n=>/Btl_Atk0[1-4](?:$|[._\s])/i.test(n)),skills=names.filter(n=>/Btl_Skl0[1-8]$/.test(n));
   let current='',lastGesture=0,oneshot=0,attackIndex=0;
-  function play(name,once=false){if(!name||(!once&&name===current))return;const next=actions[name],prev=actions[current];next.reset();next.enabled=true;next.setLoop(once?T.LoopOnce:T.LoopRepeat,once?1:Infinity);next.clampWhenFinished=once;next.setEffectiveTimeScale(once?Math.max(1,next.getClip().duration/.65):name===walk?1.35:1);next.play();if(prev&&prev!==next)next.crossFadeFrom(prev,.12,false);current=name;}
+  function play(name,once=false){if(!name||(!once&&name===current))return;const next=actions[name],prev=actions[current];next.reset();next.enabled=true;next.setEffectiveWeight(1);next.setLoop(once?T.LoopOnce:T.LoopRepeat,once?1:Infinity);next.clampWhenFinished=once;next.setEffectiveTimeScale(once?Math.max(1,next.getClip().duration/.65):name===walk?1.35:1);next.play();if(prev&&prev!==next){prev.stop();}current=name;}
   function animate(dt,speed=0,gesture=0,skill=-1){if(gesture>0&&(lastGesture<=0||gesture>lastGesture+.1)){const n=skill>=0?skills[skill%Math.max(1,skills.length)]:attacks[attackIndex++%Math.max(1,attacks.length)];if(n){play(n,true);oneshot=.65;}}lastGesture=gesture;oneshot=Math.max(0,oneshot-dt);if(!oneshot)play(speed>.75?(run||walk||idle):speed>.08?(walk||run||idle):idle);mixer.update(dt);}
   const originals=new Map([...materials].map(m=>[m,m.color?.clone()]));function recolor(config){for(const [m,c] of originals){if(c&&m.color)m.color.copy(c).multiply(new T.Color(config.armor||'#ffffff'));}}
   recolor(cfg);play(idle);function dispose(){mixer.stopAllAction();mixer.uncacheRoot(model);materials.forEach(m=>m.dispose());}
