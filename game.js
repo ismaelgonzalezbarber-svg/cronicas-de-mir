@@ -276,21 +276,21 @@ parseEmbeddedGLB('models/fence_and_gate_wood.glb',g=>{
  }
  const gateGeo=section(gateRoots,8.5524),fenceGeo=section(fenceRoots,1.0873);
  const material=mesh.material;
- const gateScale=8/5.20, fenceHeight=3.8, sy=fenceHeight/1.54;
+ const gateScale=8/5.20, fenceHeight=1.65, sy=fenceHeight/1.54;
  // Preserve original gate proportions while matching the existing eight-unit opening.
- const gate=new THREE.Mesh(gateGeo,material);gate.scale.set(gateScale,gateScale,gateScale);
+ const gate=new THREE.Mesh(gateGeo,material);gate.scale.set(gateScale,4.6/6.039687633514404,gateScale);
  gate.rotation.y=-Math.PI/2;gate.position.set(24,surfaceY(24,-14),-14);
  gate.castShadow=!mobileQuality;gate.receiveShadow=true;scene.add(gate);
  // Repeat authentic fence bays along the previous perimeter; no gate in the repeated pieces.
  for(const [x,z,u,v] of villageWalls71){
-  const length=Math.hypot(u-x,v-z),horizontal=z===v,n=Math.ceil(length/4.5),step=length/n;
+  const length=Math.hypot(u-x,v-z),horizontal=z===v,n=Math.ceil(length/3.0),step=length/n;
   for(let j=0;j<n;j++){
    const t=(j+.5)/n,cx=x+(u-x)*t,cz=z+(v-z)*t;
    const f=new THREE.Mesh(fenceGeo,material);f.scale.set(step/2.1746,sy,sy);
    f.rotation.y=-Math.atan2(v-z,u-x);f.position.set(cx,surfaceY(cx,cz)-.03,cz);
    f.castShadow=!mobileQuality;f.receiveShadow=true;scene.add(f);
   }
-  const thick=.65,cx=(x+u)/2,cz=(z+v)/2;
+  const thick=.28,cx=(x+u)/2,cz=(z+v)/2;
   worldColliders.push({type:'rect',x:cx,z:cz,hx:horizontal?length/2:thick/2,hz:horizontal?thick/2:length/2});
  }
  // Gate posts are solid, but the center stays open.
