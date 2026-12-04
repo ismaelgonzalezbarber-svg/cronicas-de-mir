@@ -353,6 +353,7 @@ function humanoid(tunic=0x31516a,kind='hero'){
  return g;
 }
 const player=humanoid(0x315b78,'hero');player.position.set(12,0,13);scene.add(player);
+let modularHero119=null,creatorOpen119=true;
 
 const npc=new THREE.Group();npc.position.set(-5.6,0,-29);npc.rotation.y=Math.PI;scene.add(npc);
 const smithFallback=humanoid(0xb58a43,'npc');npc.add(smithFallback);smithFallback.scale.setScalar(.7);
@@ -762,6 +763,7 @@ function equipItem(name){
 }
 function refreshEquipmentVisual(){
  if(!player)return;
+ if(modularHero119){const item=p.equipment?.chest;modularHero119.materials.armor.color.set(item?.rarity==='Raro'?0x567b9d:player.userData.appearance119.armor);return;}
  if(player.userData.gearVisual){player.remove(player.userData.gearVisual);player.userData.gearVisual=null;}
  // Keep rigged Dragonkin armor and sword; hide placeholder equipment meshes.
  if(dragonkin)return;
@@ -1105,7 +1107,8 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
  lakeUniforms.time.value+=dt;lakeUniforms.eye.value.copy(camera.position);if(millMixer)millMixer.update(dt);updateMillWaterFX(dt);
 
  player.userData.attackAnim=Math.max(0,(player.userData.attackAnim||0)-dt);
- if(dragonkin?.userData.rigidLionheart118){
+ if(modularHero119){modularHero119.animate(dt,Math.min(1,Math.hypot(ix,iy)),player.userData.attackAnim);}
+ else if(dragonkin?.userData.rigidLionheart118){
   // Move the entire rigid model instead of bending the connected armor geometry.
   dragonkinMixer.stopAllAction();
   const speed=Math.hypot(ix,iy),phase=(player.userData.lionheartPhase118||0)+dt*(moving?9:2);
@@ -1242,7 +1245,19 @@ function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMa
 window.addEventListener('resize',resize);
 try{const d=JSON.parse(localStorage.getItem('mirWorld3D'));if(d){Object.assign(p,d.p);kills=d.kills||0;questKills=d.questKills||0}}catch(e){} if(!Array.isArray(p.inventory))p.inventory=[];ensureEquipment();recalcEquipment();refreshEquipmentVisual();
 hud();load.textContent='Mundo preparado. ¡Adéntrate en el entorno!';document.getElementById('loading').style.display='none';
-let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;update(dt);renderer.render(scene,camera);requestAnimationFrame(loop)}loadLionheart117();
+let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){update(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
+function enterModular119(config){
+ try{
+  modularHero119=window.MirCharacter.create(THREE,config);
+  for(const child of [...player.children])if(child!==heroHealth.group)player.remove(child);
+  player.add(modularHero119.root);player.userData.appearance119=config;
+  player.userData.dragonkinReady=true;heroHealth.group.position.y=2.28;
+  refreshEquipmentVisual();document.getElementById('className').textContent=config.name+' · Guerrero';
+  creatorOpen119=false;msg('Bienvenido, '+config.name);
+ }catch(e){console.error('Modular hero fallback',e);creatorOpen119=false;loadDragonkin();}
+}
+try{window.MirCreator.open(THREE,enterModular119);}catch(e){console.error('Character creator fallback',e);enterModular119(window.MirCharacter?.defaults||{});}
+
 
 function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  try{
