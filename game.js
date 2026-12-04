@@ -763,7 +763,7 @@ function equipItem(name){
 }
 function refreshEquipmentVisual(){
  if(!player)return;
- if(modularHero119){const item=p.equipment?.chest;modularHero119.materials.armor.color.set(item?.rarity==='Raro'?0x567b9d:player.userData.appearance119.armor);return;}
+ if(modularHero119)return;
  if(player.userData.gearVisual){player.remove(player.userData.gearVisual);player.userData.gearVisual=null;}
  // Keep rigged Dragonkin armor and sword; hide placeholder equipment meshes.
  if(dragonkin)return;
@@ -1246,15 +1246,15 @@ window.addEventListener('resize',resize);
 try{const d=JSON.parse(localStorage.getItem('mirWorld3D'));if(d){Object.assign(p,d.p);kills=d.kills||0;questKills=d.questKills||0}}catch(e){} if(!Array.isArray(p.inventory))p.inventory=[];ensureEquipment();recalcEquipment();refreshEquipmentVisual();
 hud();load.textContent='Mundo preparado. ¡Adéntrate en el entorno!';document.getElementById('loading').style.display='none';
 let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){update(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
-function enterModular119(config){
+async function enterModular119(config){
  try{
-  modularHero119=window.MirCharacter.create(THREE,config);
+  modularHero119=await window.MirWarrior.create(THREE,config);
   for(const child of [...player.children])if(child!==heroHealth.group)player.remove(child);
   player.add(modularHero119.root);player.userData.appearance119=config;
   player.userData.dragonkinReady=true;heroHealth.group.position.y=2.28;
-  refreshEquipmentVisual();document.getElementById('className').textContent=config.name+' · Guerrero';
+  refreshEquipmentVisual();const label=document.getElementById('className');if(label)label.textContent=config.name+' · Guerrero';
   creatorOpen119=false;msg('Bienvenido, '+config.name);
- }catch(e){console.error('Modular hero fallback',e);creatorOpen119=false;loadDragonkin();}
+ }catch(e){console.error('Warrior fallback',e);modularHero119=null;creatorOpen119=false;loadDragonkin();}
 }
 try{window.MirCreator.open(THREE,enterModular119);}catch(e){console.error('Character creator fallback',e);enterModular119(window.MirCharacter?.defaults||{});}
 
