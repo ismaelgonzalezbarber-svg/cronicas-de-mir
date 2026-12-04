@@ -230,7 +230,7 @@ function house(x,z,s=1){
 }
 // Traditional house removed; no collider created.
 // LXXVIII: one orange landmark and twelve spaced pink trees outside the walls.
-tree(-11.5,-14,3.2);
+tree(-11.5,-14,4.64);
 for(const [x,z,k] of [[-65,-34,1.25],[-64,-12,1.4],[-65,13,1.3],[-62,40,1.45],[-38,49,1.3],[-14,52,1.4],[10,51,1.25],[33,55,1.35],[-38,-59,1.3],[-13,-58,1.4],[13,-59,1.25],[38,-57,1.35]])tree(x,z,k);
 
 // Open village: no perimeter meshes or invisible wall colliders.
@@ -969,7 +969,7 @@ const mainNPC73=[makeVillager72('Liang','Equipamiento',-19,-26,0x405e83),makeVil
 const npcShops97=[
  {url:'models/casa%20comerciante.glb',x:-19,z:-31,width:10,height:11,rotation:Math.PI/2},
  {url:'models/puesto_alquimista_optimizado.glb',x:11,z:-8,width:4.2,height:3.675,rotation:0},
- {url:'models/tavern_medieval_house.glb',x:14,z:-27,width:11,height:12,rotation:3*Math.PI/2}
+ {url:'models/tavern_medieval_house.glb',x:14,z:-29,width:16,height:16,rotation:Math.PI}
 ];
 function loadNPCShop97(i){
  if(i>=npcShops97.length)return;
