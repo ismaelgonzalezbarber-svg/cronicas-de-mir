@@ -19,7 +19,7 @@ function neutralMap(tex){
  ctx.putImageData(data,0,0);const result=tex.clone();result.image=canvas;result.needsUpdate=true;neutralMaps.set(tex,result);return result;
  }catch(e){console.warn('Neutral texture',e);return tex;}
 }
-function copyMesh(o,group,kind,c,headOnly=false){
+function copyMesh(o,group,kind,c,headOnly=false,slot=''){
  const geo=o.geometry.clone();geo.applyMatrix4(o.matrixWorld);
  if(headOnly){
   const pos=geo.attributes.position,skin=geo.attributes.skinIndex,weights=geo.attributes.skinWeight;
@@ -31,7 +31,7 @@ function copyMesh(o,group,kind,c,headOnly=false){
   geo.setIndex(keep);geo.clearGroups();
  }
  geo.deleteAttribute('skinIndex');geo.deleteAttribute('skinWeight');
- const mats=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{const mat=m.clone();if(kind==='hair'){if(c.hairColor!=='#ffffff'){mat.color.set(c.hairColor);mat.map=neutralMap(mat.map);}}else if(kind==='eyes'){mat.color.multiply(new T.Color(c.eyeColor));}else if(kind==='cloth'&&!/regular/i.test(mat.name)){if(c.clothColor!=='#ffffff'){mat.map=neutralMap(mat.map);mat.color.set(c.clothColor);}}return mat;});
+ const mats=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{const mat=m.clone();if(kind==='hair'){if(c.hairColor!=='#ffffff'){mat.color.set(c.hairColor);mat.map=neutralMap(mat.map);}}else if(kind==='eyes'){mat.color.multiply(new T.Color(c.eyeColor));}else if(kind==='cloth'&&!/regular/i.test(mat.name)){const tint=c[slot+'Color']||c.clothColor||'#ffffff';if(tint!=='#ffffff'){mat.map=neutralMap(mat.map);mat.color.set(tint);}}return mat;});
  const m=new T.Mesh(geo,mats.length===1?mats[0]:mats);m.frustumCulled=false;group.add(m);return m;
 }
 async function rebuild(){const token=++serial,c=config();status.textContent='Cargando personaje y prendas…';const group=new T.Group();try{
@@ -46,7 +46,12 @@ async function rebuild(){const token=++serial,c=config();status.textContent='Car
    else if(/eye|brow/i.test(o.name))copyMesh(o,group,/brow/i.test(o.name)?'hair':'eyes',c);
   }else if(kind==='outfit'){
    const n=o.name;let slot=/_(Body|Arms|Legs|Feet)(?:_|$)/.exec(n)?.[1];
-   if(slot&&c[slot]===set||set==='Ranger'&&((c.shoulders&&/_Acc_/.test(n))||(c.hood&&/_Head_Hood/.test(n))))copyMesh(o,group,'cloth',c);
+   if(slot&&c[slot]===set)copyMesh(o,group,'cloth',c,false,slot);
+   else if(set==='Ranger'&&c.hood&&/_Head_Hood/.test(n))copyMesh(o,group,'cloth',c,false,'hood');
+   else if(set==='Ranger'&&c.shoulders&&/_Acc_/.test(n)){
+    const m=copyMesh(o,group,'cloth',c,false,'shoulders');
+    if(m){m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;if(b.min.x>0||b.max.x<0){const mirror=new T.Mesh(m.geometry.clone(),Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone());mirror.scale.x=-1;mirror.frustumCulled=false;group.add(mirror);}}
+   }
   }else if(kind==='hair'){
    const m=copyMesh(o,group,'hair',c);if(m&&Number.isFinite(headTop)){const b=new T.Box3().setFromObject(m);const hc=b.getCenter(new T.Vector3()),hs=b.getSize(new T.Vector3());const target=headBounds.getSize(new T.Vector3());
  // Expand the hair cap slightly around its own center, without moving the lower tips excessively.
@@ -56,9 +61,9 @@ async function rebuild(){const token=++serial,c=config();status.textContent='Car
  m.position.x=headCenter.x-hc.x;m.position.z=(headCenter.z-hc.z)*.22;}
   }
  });}
-group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');const scale=1.8/size.y;const root=new T.Group();root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);root.rotation.y=angle;remove(hero);hero=root;scene.add(root);status.textContent='Vista previa lista · v141';
+group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');const scale=1.8/size.y;const root=new T.Group();root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);root.rotation.y=angle;remove(hero);hero=root;scene.add(root);status.textContent='Vista previa lista · v142';
 }catch(e){console.error(e);remove(group);if(token===serial)status.textContent='No se pudo cargar una pieza. Comprueba los recursos y prueba otra combinación.';}}
-try{const saved=JSON.parse(localStorage.getItem('mirModular139')||'null');if(saved)for(const e of form.elements)if(e.name&&saved[e.name]!==undefined){if(e.type==='checkbox')e.checked=!!saved[e.name];else e.value=saved[e.name];}}catch(e){}
+try{const saved=JSON.parse(localStorage.getItem('mirModular139')||'null');if(saved){for(const slot of ['Body','Arms','Legs','Feet','shoulders','hood'])if(saved[slot+'Color']===undefined)saved[slot+'Color']=saved.clothColor||'#ffffff';}if(saved)for(const e of form.elements)if(e.name&&saved[e.name]!==undefined){if(e.type==='checkbox')e.checked=!!saved[e.name];else e.value=saved[e.name];}}catch(e){}
 form.addEventListener('change',rebuild);form.addEventListener('input',e=>{if(e.target.type==='color')rebuild();});form.addEventListener('submit',e=>{e.preventDefault();try{localStorage.setItem('mirModular139',JSON.stringify(config()));status.textContent='Apariencia guardada en este navegador.';}catch(e){status.textContent='No se pudo guardar.';}});
 canvas.onpointerdown=e=>{drag=true;lastX=e.clientX;canvas.setPointerCapture(e.pointerId);};canvas.onpointermove=e=>{if(drag){angle+=(e.clientX-lastX)*.012;lastX=e.clientX;if(hero)hero.rotation.y=angle;}};canvas.onpointerup=canvas.onpointercancel=()=>{drag=false;};
 function tick(){const w=canvas.clientWidth,h=canvas.clientHeight;if(w&&h&&(canvas.width!==Math.round(w*renderer.getPixelRatio())||canvas.height!==Math.round(h*renderer.getPixelRatio()))){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}renderer.render(scene,camera);requestAnimationFrame(tick);}rebuild();tick();
