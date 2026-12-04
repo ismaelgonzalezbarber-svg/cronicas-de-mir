@@ -1107,7 +1107,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
  lakeUniforms.time.value+=dt;lakeUniforms.eye.value.copy(camera.position);if(millMixer)millMixer.update(dt);updateMillWaterFX(dt);
 
  player.userData.attackAnim=Math.max(0,(player.userData.attackAnim||0)-dt);
- if(modularHero119){modularHero119.animate(dt,Math.min(1,Math.hypot(ix,iy)),player.userData.attackAnim,player.userData.skillAnim128??-1);}
+ if(modularHero119){modularHero119.animate(dt,Math.min(1,Math.hypot(ix,iy)),player.userData.attackAnim,player.userData.skillAnim128??-1,safeNow);}
  else if(dragonkin?.userData.rigidLionheart118){
   // Move the entire rigid model instead of bending the connected armor geometry.
   dragonkinMixer.stopAllAction();
@@ -1252,7 +1252,7 @@ async function enterModular119(config){
   for(const child of [...player.children])if(child!==heroHealth.group)player.remove(child);
   player.add(modularHero119.root);player.userData.appearance119=config;
   player.userData.dragonkinReady=true;heroHealth.group.position.y=2.28;
-  refreshEquipmentVisual();const label=document.getElementById('className');if(label)label.textContent=config.name+' · Guerrero';
+  refreshEquipmentVisual();const label=document.getElementById('className');if(label)label.textContent=config.name+' · Guerrera';
   creatorOpen119=false;msg('Bienvenido, '+config.name);
  }catch(e){console.error('Warrior fallback',e);modularHero119=null;creatorOpen119=false;const oldSword=player.userData.animParts?.sword;if(oldSword)oldSword.visible=false;}
 }
