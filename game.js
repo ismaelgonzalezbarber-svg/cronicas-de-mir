@@ -1251,7 +1251,7 @@ async function enterModular119(config){
   modularHero119=await window.MirWarrior.create(THREE,config);
   for(const child of [...player.children])if(child!==heroHealth.group)player.remove(child);
   player.add(modularHero119.root);player.userData.appearance119=config;
-  player.userData.dragonkinReady=true;heroHealth.group.position.y=2.28;
+  player.userData.dragonkinReady=true;heroHealth.group.position.y=2.03;
   refreshEquipmentVisual();const label=document.getElementById('className');if(label)label.textContent=config.name+' · Guerrera';
   creatorOpen119=false;msg('Bienvenido, '+config.name);
  }catch(e){console.error('Warrior fallback',e);modularHero119=null;creatorOpen119=false;const oldSword=player.userData.animParts?.sword;if(oldSword)oldSword.visible=false;}
