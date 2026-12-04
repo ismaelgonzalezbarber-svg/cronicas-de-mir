@@ -16,6 +16,24 @@ window.MirWarrior=(()=>{
   if(!Number.isFinite(s.y)||s.y<.001)throw Error('Dragonkin bounds');
   const f=2.05/s.y;model.scale.multiplyScalar(f);model.position.set(-c.x*f,-bounds.min.y*f,-c.z*f);root.add(model);
   const hand=model.getObjectByName('Hand_R_020'),socket=new T.Group();socket.name='EquipmentSocket';if(hand)hand.add(socket);
+  // Equip the digital prop on the existing animated right-hand bone.
+  if(hand){
+   try{
+    const asset=await new Promise((resolve,reject)=>new T.GLTFLoader().load('models/fantasy_sword.glb',resolve,undefined,reject));
+    const prop=asset.scene,oriented=new T.Group();oriented.add(prop);oriented.updateMatrixWorld(true);
+    let b=new T.Box3().setFromObject(oriented),sz=b.getSize(new T.Vector3());
+    if(sz.x>sz.y&&sz.x>=sz.z)prop.rotation.z+=Math.PI/2;
+    else if(sz.z>sz.y&&sz.z>sz.x)prop.rotation.x-=Math.PI/2;
+    oriented.updateMatrixWorld(true);b.setFromObject(oriented);sz=b.getSize(new T.Vector3());
+    if(sz.y>.001){
+     const center=b.getCenter(new T.Vector3());oriented.position.set(-center.x,-b.min.y-sz.y*.15,-center.z);
+     hand.updateWorldMatrix(true,false);const ws=hand.getWorldScale(new T.Vector3());
+     socket.scale.setScalar(1.35/(sz.y*Math.max(Math.abs(ws.x),.000001)));
+     socket.rotation.z=Math.PI/2;socket.position.set(9,0,0);socket.add(oriented);
+     prop.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+    }
+   }catch(e){console.warn('Digital equipment unavailable',e);}
+  }
   const mixer=new T.AnimationMixer(model),actions={};
   for(const clip of g.animations){let lo=Infinity,hi=-Infinity;for(const tr of clip.tracks){if(tr.times.length){lo=Math.min(lo,tr.times[0]);hi=Math.max(hi,tr.times[tr.times.length-1]);}}if(!Number.isFinite(lo)||hi<=lo)continue;
    const clean=T.AnimationUtils.subclip(clip,clip.name,Math.floor(lo*30),Math.ceil(hi*30)+1,30);if(clean.duration>0)actions[clip.name]=mixer.clipAction(clean);
