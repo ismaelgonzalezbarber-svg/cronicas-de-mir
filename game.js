@@ -1228,16 +1228,25 @@ installForest("models/model-35.glb",1);
  }
  installSmallPlants81();
  // Real grass: use the opaque ground material from the supplied GLB, not its 2000 individual cards.
- function installRealGrass82(){
-  parseEmbeddedGLB('models/realtime_grass.glb',g=>{
-   let base=null;
-   g.scene.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m&&m.map&&m.name==='Material'&&!m.transparent&&m.alphaTest===0)base=m;});
-   if(!base){console.warn('RealGrass: no opaque ground texture found');return;}
-   const tex=base.map.clone();tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(65,65);tex.offset.set(0,0);tex.rotation=0;tex.anisotropy=Math.min(mobileQuality?4:8,renderer.capabilities.getMaxAnisotropy());tex.needsUpdate=true;
-   ground.material.map=tex;ground.material.color.setRGB(.86,1,.78);ground.material.bumpMap=tex;ground.material.bumpScale=mobileQuality?.035:.065;ground.material.roughness=1;ground.material.needsUpdate=true;
-  },e=>console.warn('RealGrass: previous terrain retained',e));
+ function installLeafyGrass112(){
+ const material=ground.material,loader=new THREE.TextureLoader();
+ const repeat=95; // approximately four world units per tile
+ function loadGrass(suffix,field,srgb){
+  loader.load('textures/cesped/leafy_grass_'+suffix+'_2k.jpg',tex=>{
+   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+   tex.repeat.set(repeat,repeat);
+   tex.anisotropy=Math.min(mobileQuality?4:8,renderer.capabilities.getMaxAnisotropy());
+   if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setHex(0xffffff);}
+   material[field]=tex;material.needsUpdate=true;
+  },undefined,()=>console.warn('Leafy Grass texture unavailable:',suffix));
  }
- installRealGrass82();
+ material.bumpMap=null;material.roughness=1;
+ material.normalScale.set(mobileQuality?.4:.65,mobileQuality?.4:.65);
+ loadGrass('diff','map',true);
+ loadGrass('nor_gl','normalMap',false);
+ loadGrass('rough','roughnessMap',false);
+ }
+ installLeafyGrass112();
 
 requestAnimationFrame(loop);
 } catch(err) {
