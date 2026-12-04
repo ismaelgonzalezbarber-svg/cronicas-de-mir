@@ -30,21 +30,11 @@ function copyMesh(o,group,kind,c,headOnly=false,slot=''){
   for(let i=0;i<indices.length;i+=3){const t=indices.slice(i,i+3);if(t.every(j=>weight(j)>.55))keep.push(...t);}
   geo.setIndex(keep);geo.clearGroups();
  }
- if(c.pose==='relaxed'&&['Arms','Body','shoulders'].includes(slot)&&o.skeleton){
- const p=geo.attributes.position,n=geo.attributes.normal,si=geo.attributes.skinIndex,sw=geo.attributes.skinWeight;
- if(p&&si&&sw){const shoulders=['l','r'].map(side=>{const bone=o.skeleton.bones.find(b=>b.name==='upperarm_'+side);if(!bone)return null;return bone.getWorldPosition(new T.Vector3());});
- const v=new T.Vector3(),nv=new T.Vector3(),out=new T.Vector3(),nn=new T.Vector3(),tmp=new T.Vector3(),zaxis=new T.Vector3(0,0,1);
- for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);if(n)nv.fromBufferAttribute(n,i);out.set(0,0,0);nn.set(0,0,0);let total=0;
- for(let k=0;k<4;k++){const w=sw.array[i*4+k];if(!w)continue;const name=o.skeleton.bones[si.array[i*4+k]]?.name||'';const side=/_l$/.test(name)?0:/_r$/.test(name)?1:-1;const pivot=shoulders[side];const isArm=/upperarm|lowerarm|hand|thumb|index|middle|ring|pinky/.test(name);
- const rad=pivot&&isArm?-Math.sign(pivot.x)*Math.PI*.40:0;
- tmp.copy(v);if(rad)tmp.sub(pivot).applyAxisAngle(zaxis,rad).add(pivot);out.addScaledVector(tmp,w);
- if(n){tmp.copy(nv);if(rad)tmp.applyAxisAngle(zaxis,rad);nn.addScaledVector(tmp,w);}total+=w;}
- if(total>0){out.divideScalar(total);p.setXYZ(i,out.x,out.y,out.z);if(n){nn.normalize();n.setXYZ(i,nn.x,nn.y,nn.z);}}}
- p.needsUpdate=true;if(n)n.needsUpdate=true;geo.computeBoundingBox();geo.computeBoundingSphere();}
- }
+ const sourceBones=o.skeleton?.bones,si=geo.attributes.skinIndex,sw=geo.attributes.skinWeight;
+ const rigData=sourceBones&&si&&sw?{names:sourceBones.map(b=>b.name),positions:geo.attributes.position.array.slice(),normals:geo.attributes.normal?.array.slice(),indices:si.array.slice(),weights:sw.array.slice(),pivots:Object.fromEntries(sourceBones.map(b=>[b.name,b.getWorldPosition(new T.Vector3())]))}:null;
  geo.deleteAttribute('skinIndex');geo.deleteAttribute('skinWeight');
  const mats=(Array.isArray(o.material)?o.material:[o.material]).map(m=>{const mat=m.clone();if(kind==='hair'){if(c.hairColor!=='#ffffff'){mat.color.set(c.hairColor);mat.map=neutralMap(mat.map);}}else if(kind==='eyes'){mat.color.multiply(new T.Color(c.eyeColor));}else if(kind==='cloth'&&!/regular/i.test(mat.name)){const tint=c[slot+'Color']||c.clothColor||'#ffffff';if(tint!=='#ffffff'){mat.map=neutralMap(mat.map);mat.color.set(tint);}}return mat;});
- const m=new T.Mesh(geo,mats.length===1?mats[0]:mats);m.userData.slot=slot;m.frustumCulled=false;group.add(m);return m;
+ const m=new T.Mesh(geo,mats.length===1?mats[0]:mats);m.userData.slot=slot;m.userData.rig=rigData;m.frustumCulled=false;group.add(m);return m;
 }
 async function rebuild(){const token=++serial,c=config();status.textContent='Cargando personaje y prendas…';const group=new T.Group();try{
  const outfitPath='models/modular/fantasy_outfits/Exports/glTF (Godot-Unreal)/Outfits/';
@@ -63,7 +53,7 @@ async function rebuild(){const token=++serial,c=config();status.textContent='Car
    else if(set==='Ranger'&&c.hood&&/_Head_Hood/.test(n))copyMesh(o,group,'cloth',c,false,'hood');
    else if(set==='Ranger'&&c.shoulders&&/_Acc_/.test(n)){
     const m=copyMesh(o,group,'cloth',c,false,'shoulders');
-    if(m){m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;if(b.min.x>0||b.max.x<0){const mirror=new T.Mesh(m.geometry.clone(),Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone());mirror.scale.x=-1;mirror.frustumCulled=false;group.add(mirror);}}
+    if(m){m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;if(b.min.x>0||b.max.x<0){const mirror=new T.Mesh(m.geometry.clone(),Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone());mirror.scale.x=-1;mirror.userData.rig=m.userData.rig;mirror.frustumCulled=false;group.add(mirror);}}
    }
   }else if(kind==='beard'){copyMesh(o,group,'hair',c);
   }else if(kind==='hair'){
@@ -75,10 +65,39 @@ async function rebuild(){const token=++serial,c=config();status.textContent='Car
  m.position.x=headCenter.x-hc.x;m.position.z=(headCenter.z-hc.z)*.22;}
   }
  });}
-group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');const scale=1.8/size.y;const root=new T.Group();root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);root.rotation.y=angle;remove(hero);hero=root;scene.add(root);status.textContent='Vista previa lista · v144';
+group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');const scale=1.8/size.y;const root=new T.Group();root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);root.rotation.y=angle;remove(hero);hero=root;previousMode='';scene.add(root);status.textContent='Vista previa lista · v145';
 }catch(e){console.error(e);remove(group);if(token===serial)status.textContent='No se pudo cargar una pieza. Comprueba los recursos y prueba otra combinación.';}}
 try{const saved=JSON.parse(localStorage.getItem('mirModular139')||'null');if(saved){for(const slot of ['Body','Arms','Legs','Feet','shoulders','hood'])if(saved[slot+'Color']===undefined)saved[slot+'Color']=saved.clothColor||'#ffffff';}if(saved)for(const e of form.elements)if(e.name&&saved[e.name]!==undefined){if(e.type==='checkbox')e.checked=!!saved[e.name];else e.value=saved[e.name];}}catch(e){}
-form.addEventListener('change',rebuild);form.addEventListener('input',e=>{if(e.target.type==='color')rebuild();});form.addEventListener('submit',e=>{e.preventDefault();try{localStorage.setItem('mirModular139',JSON.stringify(config()));status.textContent='Apariencia guardada en este navegador.';}catch(e){status.textContent='No se pudo guardar.';}});
+form.addEventListener('change',e=>{if(e.target.name!=='pose')rebuild();});form.addEventListener('input',e=>{if(e.target.type==='color')rebuild();});form.addEventListener('submit',e=>{e.preventDefault();try{localStorage.setItem('mirModular139',JSON.stringify(config()));status.textContent='Apariencia guardada en este navegador.';}catch(e){status.textContent='No se pudo guardar.';}});
 canvas.onpointerdown=e=>{drag=true;lastX=e.clientX;canvas.setPointerCapture(e.pointerId);};canvas.onpointermove=e=>{if(drag){angle+=(e.clientX-lastX)*.012;lastX=e.clientX;if(hero)hero.rotation.y=angle;}};canvas.onpointerup=canvas.onpointercancel=()=>{drag=false;};
-function tick(){const w=canvas.clientWidth,h=canvas.clientHeight;if(w&&h&&(canvas.width!==Math.round(w*renderer.getPixelRatio())||canvas.height!==Math.round(h*renderer.getPixelRatio()))){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}renderer.render(scene,camera);requestAnimationFrame(tick);}cameraView();rebuild();tick();
+// Procedural preview cycles in bind space. Each garment uses the same named joint
+// rotations as the corresponding body region. No external animation clips required.
+const axisX=new T.Vector3(1,0,0),axisZ=new T.Vector3(0,0,1);
+function poseMesh(mesh,mode,t){
+ const d=mesh.userData.rig;if(!d)return;const p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal;
+ const moving=mode==='walk'||mode==='run',phase=t*(mode==='run'?11:6),stride=mode==='run'?.64:.32;
+ const transforms=d.names.map(name=>{
+  const side=/_l$/.test(name)?'l':/_r$/.test(name)?'r':null;if(!side)return [];
+  const sign=side==='l'?1:-1,arm=d.pivots['upperarm_'+side],thigh=d.pivots['thigh_'+side],knee=d.pivots['calf_'+side],ops=[];
+  if(/upperarm|lowerarm|hand|thumb|index|middle|ring|pinky/.test(name)&&arm){
+   if(mode!=='bind')ops.push([arm,axisZ,-Math.sign(arm.x)*Math.PI*.40]);
+   if(moving)ops.push([arm,axisX,-sign*Math.sin(phase)*stride*.65]);
+   else if(mode==='idle')ops.push([arm,axisX,Math.sin(t*1.6)*.025]);
+  }
+  if(moving&&/thigh|calf|foot|ball/.test(name)&&thigh){
+   if(/calf|foot|ball/.test(name)&&knee)ops.push([knee,axisX,Math.max(0,sign*Math.sin(phase))*stride*.8]);
+   ops.push([thigh,axisX,sign*Math.sin(phase)*stride]);
+  }
+  return ops;
+ });
+ const v=new T.Vector3(),nv=new T.Vector3(),out=new T.Vector3(),nn=new T.Vector3(),tmp=new T.Vector3();
+ for(let i=0;i<p.count;i++){
+  v.fromArray(d.positions,i*3);if(n&&d.normals)nv.fromArray(d.normals,i*3);out.set(0,0,0);nn.set(0,0,0);let total=0;
+  for(let k=0;k<4;k++){const w=d.weights[i*4+k];if(!w)continue;const ops=transforms[d.indices[i*4+k]]||[];tmp.copy(v);for(const [pivot,axis,rad] of ops)tmp.sub(pivot).applyAxisAngle(axis,rad).add(pivot);out.addScaledVector(tmp,w);if(n&&d.normals){tmp.copy(nv);for(const [,axis,rad] of ops)tmp.applyAxisAngle(axis,rad);nn.addScaledVector(tmp,w);}total+=w;}
+  if(total){out.divideScalar(total);p.setXYZ(i,out.x,out.y,out.z);if(n&&d.normals){nn.normalize();n.setXYZ(i,nn.x,nn.y,nn.z);}}
+ }p.needsUpdate=true;if(n)n.needsUpdate=true;
+}
+let lastPose=0,previousMode='';
+function animatePreview(t){if(!hero)return;const mode=form.elements.pose.value;if(mode===previousMode&&(mode==='bind'||mode==='relaxed'))return;if(t-lastPose<40&&mode===previousMode)return;lastPose=t;previousMode=mode;hero.traverse(o=>{if(o.isMesh)poseMesh(o,mode,t/1000);});}
+function tick(t=0){animatePreview(t);const w=canvas.clientWidth,h=canvas.clientHeight;if(w&&h&&(canvas.width!==Math.round(w*renderer.getPixelRatio())||canvas.height!==Math.round(h*renderer.getPixelRatio()))){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}renderer.render(scene,camera);requestAnimationFrame(tick);}cameraView();rebuild();tick();
 })();
