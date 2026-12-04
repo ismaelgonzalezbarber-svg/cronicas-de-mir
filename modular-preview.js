@@ -65,7 +65,7 @@ async function rebuild(){const token=++serial,c=config();status.textContent='Car
  m.position.x=headCenter.x-hc.x;m.position.z=(headCenter.z-hc.z)*.22;}
   }
  });}
-group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');const scale=1.8/size.y;const nextController=makeController(group,assets[0][1],animationAsset);const root=new T.Group();root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);root.rotation.y=angle;if(controller)controller.dispose();remove(hero);hero=root;controller=nextController;scene.add(root);status.textContent='Vista previa lista · v146';
+group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');const scale=1.8/size.y;const nextController=makeController(group,assets[0][1],animationAsset);const root=new T.Group();root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);root.rotation.y=angle;if(controller)controller.dispose();remove(hero);hero=root;controller=nextController;scene.add(root);status.textContent='Vista previa lista · v147';
 }catch(e){console.error(e);remove(group);if(token===serial)status.textContent='No se pudo cargar una pieza. Comprueba los recursos y prueba otra combinación.';}}
 try{const saved=JSON.parse(localStorage.getItem('mirModular139')||'null');if(saved){for(const slot of ['Body','Arms','Legs','Feet','shoulders','hood'])if(saved[slot+'Color']===undefined)saved[slot+'Color']=saved.clothColor||'#ffffff';}if(saved)for(const e of form.elements)if(e.name&&saved[e.name]!==undefined){if(e.type==='checkbox')e.checked=!!saved[e.name];else e.value=saved[e.name];}}catch(e){}
 form.addEventListener('change',e=>{if(e.target.name!=='pose')rebuild();});form.addEventListener('input',e=>{if(e.target.type==='color')rebuild();});form.addEventListener('submit',e=>{e.preventDefault();try{localStorage.setItem('mirModular139',JSON.stringify(config()));status.textContent='Apariencia guardada en este navegador.';}catch(e){status.textContent='No se pudo guardar.';}});
@@ -104,7 +104,7 @@ function makeController(group,baseAsset,animationAsset){
  }
  const mixer=new T.AnimationMixer(src),clips=animationAsset.animations;
  const pick=(exact,regex)=>clips.find(c=>exact.includes(c.name.toLowerCase()))||clips.find(c=>regex.test(c.name));
- const modes={idle:pick(['idle_loop','idle','idle_01'],/idle/i),walk:pick(['walk_forward_loop','walk_forward','walk_loop','walk'],/walk(?!.*(back|left|right|strafe))/i),run:pick(['run_forward_loop','run_forward','run_loop','run'],/run(?!.*(back|left|right|strafe))/i)};
+ const modes={idle:pick(['idle_loop','idle','idle_01'],/idle/i),walk:pick(['walk_forward_loop','walk_forward','walk_loop','walk'],/walk(?!.*(back|left|right|strafe))/i),run:pick(['jog_fwd_loop','jog_fwd','sprint_loop','sprint','run_forward_loop','run_forward','run_loop','run'],/(?:jog|sprint|run)(?!.*(?:back|left|right|strafe|_l_|_r_))/i)};
  modes.relaxed=modes.idle;
  let active=null,modeNow='',matched=0;for(const k of lookup.keys())if(sourceBones.has(k))matched++;
  if(matched<10)throw Error('Esqueletos incompatibles: '+matched+' huesos comunes');
