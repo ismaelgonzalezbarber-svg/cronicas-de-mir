@@ -969,7 +969,7 @@ const mainNPC73=[makeVillager72('Liang','Equipamiento',-19,-26,0x405e83),makeVil
 const npcShops97=[
  {url:'models/casa%20comerciante.glb',x:-19,z:-31,width:10,height:11,rotation:Math.PI/2},
  {url:'models/puesto_alquimista_optimizado.glb',x:11,z:-8,width:4.2,height:3.675,rotation:0},
- {url:'models/casa%20maestro%20misiones.glb',x:14,z:-27,width:11,height:12,rotation:3*Math.PI/2}
+ {url:'models/tavern_medieval_house.glb',x:14,z:-27,width:11,height:12,rotation:3*Math.PI/2}
 ];
 function loadNPCShop97(i){
  if(i>=npcShops97.length)return;
@@ -991,7 +991,7 @@ function loadNPCShop97(i){
    model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=true;}});
    scene.add(root);root.updateMatrixWorld(true);
    const wb=new THREE.Box3().setFromObject(root),ws=wb.getSize(new THREE.Vector3()),wc=wb.getCenter(new THREE.Vector3());
-   worldColliders.push({type:'rect',x:wc.x,z:wc.z,hx:ws.x*.43,hz:ws.z*(i===0?.32:.43)});const front=i===1?-1:1;v.x=wc.x+(i===0?1.8:0);v.z=wc.z+front*ws.z*(i===0?.53:i===1?.36:.60)-(i===0?1.65:0);v.g.position.set(v.x,surfaceY(v.x,v.z),v.z);
+   worldColliders.push({type:'rect',x:wc.x,z:wc.z,hx:ws.x*.43,hz:ws.z*(i===0?.32:.43)});if(i!==2){const front=i===1?-1:1;v.x=wc.x+(i===0?1.8:0);v.z=wc.z+front*ws.z*(i===0?.53:.36)-(i===0?1.65:0);v.g.position.set(v.x,surfaceY(v.x,v.z),v.z);}
   }catch(e){console.warn('Establecimiento NPC',spec.url,e);}
   loadNPCShop97(i+1);
  },e=>{console.warn('Establecimiento NPC',spec.url,e);loadNPCShop97(i+1);});
