@@ -1248,15 +1248,15 @@ hud();load.textContent='Mundo preparado. ¡Adéntrate en el entorno!';document.g
 let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){update(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
 async function enterModular119(config){
  try{
-  modularHero119=await window.MirWarrior.create(THREE,config);
+  modularHero119=await (config.sex?window.MirModularAvatar:window.MirWarrior).create(THREE,config);
   for(const child of [...player.children])if(child!==heroHealth.group)player.remove(child);
   player.add(modularHero119.root);player.userData.appearance119=config;
   player.userData.dragonkinReady=true;heroHealth.group.position.y=2.03;
-  refreshEquipmentVisual();const label=document.getElementById('className');if(label)label.textContent=config.name+' · Guerrera';
+  refreshEquipmentVisual();const label=document.getElementById('className');if(label)label.textContent=config.name+' · '+(config.sex==='Male'?'Guerrero':'Guerrera');
   creatorOpen119=false;msg('Bienvenido, '+config.name);
  }catch(e){console.error('Warrior fallback',e);modularHero119=null;creatorOpen119=false;const oldSword=player.userData.animParts?.sword;if(oldSword)oldSword.visible=false;}
 }
-try{window.MirCreator.open(THREE,enterModular119);}catch(e){console.error('Character creator fallback',e);enterModular119(window.MirCharacter?.defaults||{});}
+try{const useModular=new URLSearchParams(location.search).get('avatar')==='modular';const savedModular=useModular?JSON.parse(localStorage.getItem('mirModular139')||'null'):null;if(savedModular&&['Male','Female'].includes(savedModular.sex)){enterModular119({...savedModular,name:String(savedModular.name||'Aventurero').slice(0,24)});}else window.MirCreator.open(THREE,enterModular119);}catch(e){console.error('Character creator fallback',e);enterModular119(window.MirCharacter?.defaults||{});}
 
 
 function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{

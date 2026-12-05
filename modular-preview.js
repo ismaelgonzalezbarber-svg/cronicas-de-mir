@@ -41,7 +41,7 @@ async function rebuild(){const token=++serial,c=config();status.textContent='Car
  const paths=[['base',base+'Base Characters/Godot - UE/Superhero_'+c.sex+'_FullBody.gltf'],...new Set(['Body','Arms','Legs','Feet'].map(k=>c[k]).concat(c.shoulders||c.hood?['Ranger']:[]))].map(x=>typeof x==='string'?['outfit',outfitPath+c.sex+'_'+x+'.gltf',x]:x);
  if(c.sex==='Male'&&c.beard)paths.push(['beard',base+'Hairstyles/Origin at 0/glTF (Godot)/Hair_Beard.gltf']);
  if(c.hair!=='none'&&!c.hood)paths.push(['hair',base+'Hairstyles/Origin at 0/glTF (Godot)/'+c.hair+'.gltf']);
- const assets=await Promise.all(paths.map(async ([kind,path,set])=>[kind,await load(path),set]));if(token!==serial)return;
+ const [assets,animationAsset]=await Promise.all([Promise.all(paths.map(async ([kind,path,set])=>[kind,await load(path),set])),load('models/modular/animation/Unreal-Godot/UAL1_Standard.glb')]);if(token!==serial)return;
  let headTop=null,headCenter=null,headBounds=null;
  for(const [kind,asset,set] of assets){asset.scene.updateMatrixWorld(true);asset.scene.traverse(o=>{if(!o.isMesh)return;
   if(kind==='base'){
@@ -65,39 +65,63 @@ async function rebuild(){const token=++serial,c=config();status.textContent='Car
  m.position.x=headCenter.x-hc.x;m.position.z=(headCenter.z-hc.z)*.22;}
   }
  });}
-group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');const scale=1.8/size.y;const root=new T.Group();root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);root.rotation.y=angle;remove(hero);hero=root;previousMode='';scene.add(root);status.textContent='Vista previa lista · v145';
+group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');const scale=1.8/size.y;const nextController=makeController(group,assets[0][1],animationAsset);const root=new T.Group();root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);root.rotation.y=angle;if(controller)controller.dispose();remove(hero);hero=root;controller=nextController;scene.add(root);status.textContent='Vista previa lista · v148';
 }catch(e){console.error(e);remove(group);if(token===serial)status.textContent='No se pudo cargar una pieza. Comprueba los recursos y prueba otra combinación.';}}
 try{const saved=JSON.parse(localStorage.getItem('mirModular139')||'null');if(saved){for(const slot of ['Body','Arms','Legs','Feet','shoulders','hood'])if(saved[slot+'Color']===undefined)saved[slot+'Color']=saved.clothColor||'#ffffff';}if(saved)for(const e of form.elements)if(e.name&&saved[e.name]!==undefined){if(e.type==='checkbox')e.checked=!!saved[e.name];else e.value=saved[e.name];}}catch(e){}
 form.addEventListener('change',e=>{if(e.target.name!=='pose')rebuild();});form.addEventListener('input',e=>{if(e.target.type==='color')rebuild();});form.addEventListener('submit',e=>{e.preventDefault();try{localStorage.setItem('mirModular139',JSON.stringify(config()));status.textContent='Apariencia guardada en este navegador.';}catch(e){status.textContent='No se pudo guardar.';}});
+document.getElementById('enterWorld').onclick=()=>{if(!hero||!form.reportValidity())return;try{localStorage.setItem('mirModular139',JSON.stringify(config()));location.href='index.html?avatar=modular';}catch(e){status.textContent='No se pudo guardar la apariencia.';}};
 canvas.onpointerdown=e=>{drag=true;lastX=e.clientX;canvas.setPointerCapture(e.pointerId);};canvas.onpointermove=e=>{if(drag){angle+=(e.clientX-lastX)*.012;lastX=e.clientX;if(hero)hero.rotation.y=angle;}};canvas.onpointerup=canvas.onpointercancel=()=>{drag=false;};
-// Procedural preview cycles in bind space. Each garment uses the same named joint
-// rotations as the corresponding body region. No external animation clips required.
-const axisX=new T.Vector3(1,0,0),axisZ=new T.Vector3(0,0,1);
-function poseMesh(mesh,mode,t){
- const d=mesh.userData.rig;if(!d)return;const p=mesh.geometry.attributes.position,n=mesh.geometry.attributes.normal;
- const moving=mode==='walk'||mode==='run',phase=t*(mode==='run'?11:6),stride=mode==='run'?.64:.32;
- const transforms=d.names.map(name=>{
-  const side=/_l$/.test(name)?'l':/_r$/.test(name)?'r':null;if(!side)return [];
-  const sign=side==='l'?1:-1,arm=d.pivots['upperarm_'+side],thigh=d.pivots['thigh_'+side],knee=d.pivots['calf_'+side],ops=[];
-  if(/upperarm|lowerarm|hand|thumb|index|middle|ring|pinky/.test(name)&&arm){
-   if(mode!=='bind')ops.push([arm,axisZ,-Math.sign(arm.x)*Math.PI*.40]);
-   if(moving)ops.push([arm,axisX,-sign*Math.sin(phase)*stride*.65]);
-   else if(mode==='idle')ops.push([arm,axisX,Math.sin(t*1.6)*.025]);
-  }
-  if(moving&&/thigh|calf|foot|ball/.test(name)&&thigh){
-   if(/calf|foot|ball/.test(name)&&knee)ops.push([knee,axisX,Math.max(0,sign*Math.sin(phase))*stride*.8]);
-   ops.push([thigh,axisX,sign*Math.sin(phase)*stride]);
-  }
-  return ops;
- });
- const v=new T.Vector3(),nv=new T.Vector3(),out=new T.Vector3(),nn=new T.Vector3(),tmp=new T.Vector3();
- for(let i=0;i<p.count;i++){
-  v.fromArray(d.positions,i*3);if(n&&d.normals)nv.fromArray(d.normals,i*3);out.set(0,0,0);nn.set(0,0,0);let total=0;
-  for(let k=0;k<4;k++){const w=d.weights[i*4+k];if(!w)continue;const ops=transforms[d.indices[i*4+k]]||[];tmp.copy(v);for(const [pivot,axis,rad] of ops)tmp.sub(pivot).applyAxisAngle(axis,rad).add(pivot);out.addScaledVector(tmp,w);if(n&&d.normals){tmp.copy(nv);for(const [,axis,rad] of ops)tmp.applyAxisAngle(axis,rad);nn.addScaledVector(tmp,w);}total+=w;}
-  if(total){out.divideScalar(total);p.setXYZ(i,out.x,out.y,out.z);if(n&&d.normals){nn.normalize();n.setXYZ(i,nn.x,nn.y,nn.z);}}
- }p.needsUpdate=true;if(n)n.needsUpdate=true;
+// Native animation library, with a single target rig shared by all outfit slots.
+let previousMode='',lastFrame=0,controller=null;
+const normalize=n=>String(n||'').replace(/^.*[|:]/,'').toLowerCase();
+function makeController(group,baseAsset,animationAsset){
+ const src=animationAsset.scene;src.updateMatrixWorld(true);
+ const sourceBones=new Map(),sourceRest=new Map();
+ src.traverse(o=>{if(o.isBone){const k=normalize(o.name);sourceBones.set(k,o);sourceRest.set(k,{q:o.quaternion.clone(),p:o.position.clone()});}});
+ let original=null;baseAsset.scene.traverse(o=>{if(!original&&o.isSkinnedMesh)original=o;});
+ if(!original||!sourceBones.size||!animationAsset.animations.length)throw Error('Esqueleto o clips no disponibles');
+ baseAsset.scene.updateMatrixWorld(true);
+ const bones=original.skeleton.bones,lookup=new Map(),targetRest=new Map(),rigRoot=new T.Group();
+ rigRoot.name='SharedCharacterRig';group.add(rigRoot);
+ for(const old of bones){const bone=new T.Bone();bone.name=old.name;lookup.set(normalize(old.name),bone);}
+ for(const old of bones){const bone=lookup.get(normalize(old.name)),parent=lookup.get(normalize(old.parent?.name));
+ if(parent&&bones.includes(old.parent)){parent.add(bone);bone.position.copy(old.position);bone.quaternion.copy(old.quaternion);bone.scale.copy(old.scale);}
+ else{rigRoot.add(bone);old.matrixWorld.decompose(bone.position,bone.quaternion,bone.scale);}
+ targetRest.set(normalize(old.name),{q:bone.quaternion.clone(),p:bone.position.clone()});}
+ group.updateMatrixWorld(true);
+ const targets=bones.map(b=>lookup.get(normalize(b.name))),targetIndex=new Map(targets.map((b,i)=>[normalize(b.name),i]));
+ const skeleton=new T.Skeleton(targets);
+ const head=targetIndex.get('head')??0;
+ let count=0;
+ for(const mesh of [...group.children]){if(!mesh.isMesh)continue;
+ const geo=mesh.geometry,d=mesh.userData.rig,mirrored=mesh.scale.x<0;mesh.updateMatrix();
+ geo.applyMatrix4(mesh.matrix);
+ if(mirrored){if(!geo.index)geo.setIndex(Array.from({length:geo.attributes.position.count},(_,i)=>i));const idx=geo.index.array;for(let i=0;i<idx.length;i+=3){const q=idx[i+1];idx[i+1]=idx[i+2];idx[i+2]=q;}geo.index.needsUpdate=true;}
+ const n=geo.attributes.position.count,indices=new Uint16Array(n*4),weights=new Float32Array(n*4);
+ for(let i=0;i<n;i++){let total=0;for(let k=0;k<4;k++){const off=i*4+k;if(!d)continue;let name=normalize(d.names[d.indices[off]]);if(mirrored)name=name.replace(/_([lr])$/,(_,v)=>v==='l'?'_r':'_l');const j=targetIndex.get(name);if(j!==undefined){indices[off]=j;weights[off]=d.weights[off];total+=weights[off];}}if(total>0){for(let k=0;k<4;k++)weights[i*4+k]/=total;}else{indices[i*4]=head;weights[i*4]=1;}}
+ geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+ geo.computeBoundingBox();geo.computeBoundingSphere();
+ const sk=new T.SkinnedMesh(geo,mesh.material);sk.frustumCulled=false;sk.name=mesh.name;group.remove(mesh);group.add(sk);sk.bind(skeleton,new T.Matrix4());count++;
+ }
+ const mixer=new T.AnimationMixer(src),clips=animationAsset.animations;
+ const pick=(exact,regex)=>clips.find(c=>exact.includes(c.name.toLowerCase()))||clips.find(c=>regex.test(c.name));
+ const modes={idle:pick(['idle_loop','idle','idle_01'],/idle/i),walk:pick(['walk_forward_loop','walk_forward','walk_loop','walk'],/walk(?!.*(back|left|right|strafe))/i),run:pick(['jog_fwd_loop','jog_fwd','sprint_loop','sprint','run_forward_loop','run_forward','run_loop','run'],/(?:jog|sprint|run)(?!.*(?:back|left|right|strafe|_l_|_r_))/i)};
+ modes.relaxed=modes.idle;
+ let active=null,modeNow='',matched=0;for(const k of lookup.keys())if(sourceBones.has(k))matched++;
+ if(matched<10)throw Error('Esqueletos incompatibles: '+matched+' huesos comunes');
+ function setMode(mode){if(modeNow===mode)return;modeNow=mode;const clip=modes[mode];if(mode==='bind'||!clip){mixer.stopAllAction();active=null;for(const [k,b] of lookup){const rest=targetRest.get(k);b.quaternion.copy(rest.q);b.position.copy(rest.p);}if(mode!=='bind')status.textContent='Clip no encontrado: '+mode;return;}
+ const next=mixer.clipAction(clip);if(next!==active){next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();if(active)next.crossFadeFrom(active,.18,false);active=next;}if(mode==='relaxed'){mixer.setTime(.12);next.paused=true;}else next.paused=false;
+ status.textContent='Animación: '+clip.name+' · '+matched+' huesos compatibles';
+ }
+ function update(dt,mode){setMode(mode);if(!active)return;mixer.update(dt);
+ for(const [k,b] of lookup){const source=sourceBones.get(k),sr=sourceRest.get(k),tr=targetRest.get(k);if(!source||!sr)continue;
+ b.quaternion.copy(tr.q).multiply(sr.q.clone().invert()).multiply(source.quaternion).normalize();
+ b.position.copy(tr.p);
+ if(k==='pelvis'){const ratio=tr.p.length()/Math.max(sr.p.length(),.0001);b.position.addScaledVector(source.position.clone().sub(sr.p),Math.min(2,Math.max(.5,ratio)));}
+ }
+ }
+ return {update,dispose(){mixer.stopAllAction();mixer.uncacheRoot(src);skeleton.dispose();},modes,count};
 }
-let lastPose=0,previousMode='';
-function animatePreview(t){if(!hero)return;const mode=form.elements.pose.value;if(mode===previousMode&&(mode==='bind'||mode==='relaxed'))return;if(t-lastPose<40&&mode===previousMode)return;lastPose=t;previousMode=mode;hero.traverse(o=>{if(o.isMesh)poseMesh(o,mode,t/1000);});}
+function animatePreview(t){const dt=Math.min(.05,Math.max(0,(t-lastFrame)/1000));lastFrame=t;if(controller)controller.update(dt,form.elements.pose.value);}
 function tick(t=0){animatePreview(t);const w=canvas.clientWidth,h=canvas.clientHeight;if(w&&h&&(canvas.width!==Math.round(w*renderer.getPixelRatio())||canvas.height!==Math.round(h*renderer.getPixelRatio()))){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}renderer.render(scene,camera);requestAnimationFrame(tick);}cameraView();rebuild();tick();
 })();
