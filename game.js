@@ -1266,7 +1266,7 @@ async function enterModular119(config){
   creatorOpen119=false;msg('Bienvenido, '+config.name);
  }catch(e){console.error('Warrior fallback',e);modularHero119=null;creatorOpen119=false;const oldSword=player.userData.animParts?.sword;if(oldSword)oldSword.visible=false;}
 }
-try{const useModular=new URLSearchParams(location.search).get('avatar')==='modular';const savedModular=useModular?JSON.parse(localStorage.getItem('mirModular139')||'null'):null;if(savedModular&&['Male','Female'].includes(savedModular.sex)){enterModular119({...savedModular,name:String(savedModular.name||'Aventurero').slice(0,24)});}else window.MirCreator.open(THREE,enterModular119);}catch(e){console.error('Character creator fallback',e);enterModular119(window.MirCharacter?.defaults||{});}
+try{const savedModular=JSON.parse(localStorage.getItem('mirModular139')||'null');if(savedModular&&['Male','Female'].includes(savedModular.sex)){enterModular119({...savedModular,name:String(savedModular.name||'Aventurero').slice(0,24)});}else location.replace('modular-preview.html?v=152');}catch(e){console.error('Modular profile unavailable',e);location.replace('modular-preview.html?v=152');}
 
 
 function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{
