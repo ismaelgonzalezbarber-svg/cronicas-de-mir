@@ -63,7 +63,7 @@ function makeController(group,baseAsset,animationAsset){
  for(let i=0;i<n;i++){let total=0;for(let k=0;k<4;k++){const off=i*4+k;if(!d)continue;let name=normalize(d.names[d.indices[off]]);if(mirrored)name=name.replace(/_([lr])$/,(_,v)=>v==='l'?'_r':'_l');const j=targetIndex.get(name);if(j!==undefined){indices[off]=j;weights[off]=d.weights[off];total+=weights[off];}}if(total>0){for(let k=0;k<4;k++)weights[i*4+k]/=total;}else{indices[i*4]=head;weights[i*4]=1;}}
  geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
  geo.computeBoundingBox();geo.computeBoundingSphere();
- const sk=new T.SkinnedMesh(geo,mesh.material);sk.frustumCulled=false;sk.name=mesh.name;group.remove(mesh);group.add(sk);sk.bind(skeleton,new T.Matrix4());count++;
+ const sk=new T.SkinnedMesh(geo,mesh.material);sk.userData.slot=mesh.userData.slot;sk.frustumCulled=false;sk.name=mesh.name;group.remove(mesh);group.add(sk);sk.bind(skeleton,new T.Matrix4());count++;
  }
  const mixer=new T.AnimationMixer(src),clips=animationAsset.animations;
  const pick=(exact,regex)=>clips.find(c=>exact.includes(c.name.toLowerCase()))||clips.find(c=>regex.test(c.name));
@@ -86,6 +86,10 @@ function makeController(group,baseAsset,animationAsset){
 }
 
  async function create(cfg){const c={...defaults,...cfg},group=new T.Group();
+ const gear=cfg.equipment||{};
+ if(gear.chest){c.Body='Ranger';c.shoulders=true;}
+ if(gear.boots)c.Feet='Ranger';
+ if(gear.helmet)c.hood=true;
   const outfitPath='models/modular/fantasy_outfits/Exports/glTF (Godot-Unreal)/Outfits/';
  const paths=[['base',base+'Base Characters/Godot - UE/Superhero_'+c.sex+'_FullBody.gltf'],...new Set(['Body','Arms','Legs','Feet'].map(k=>c[k]).concat(c.shoulders||c.hood?['Ranger']:[]))].map(x=>typeof x==='string'?['outfit',outfitPath+c.sex+'_'+x+'.gltf',x]:x);
  if(c.sex==='Male'&&c.beard)paths.push(['beard',base+'Hairstyles/Origin at 0/glTF (Godot)/Hair_Beard.gltf']);
@@ -102,7 +106,7 @@ function makeController(group,baseAsset,animationAsset){
    else if(set==='Ranger'&&c.hood&&/_Head_Hood/.test(n))copyMesh(o,group,'cloth',c,false,'hood');
    else if(set==='Ranger'&&c.shoulders&&/_Acc_/.test(n)){
     const m=copyMesh(o,group,'cloth',c,false,'shoulders');
-    if(m){m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;if(b.min.x>0||b.max.x<0){const mirror=new T.Mesh(m.geometry.clone(),Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone());mirror.scale.x=-1;mirror.userData.rig=m.userData.rig;mirror.frustumCulled=false;group.add(mirror);}}
+    if(m){m.geometry.computeBoundingBox();const b=m.geometry.boundingBox;if(b.min.x>0||b.max.x<0){const mirror=new T.Mesh(m.geometry.clone(),Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone());mirror.scale.x=-1;mirror.userData.rig=m.userData.rig;mirror.userData.slot=m.userData.slot;mirror.frustumCulled=false;group.add(mirror);}}
    }
   }else if(kind==='beard'){copyMesh(o,group,'hair',c);
   }else if(kind==='hair'){
