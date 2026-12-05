@@ -69,10 +69,19 @@ function makeController(group,baseAsset,animationAsset){
  const pick=(exact,regex)=>clips.find(c=>exact.includes(c.name.toLowerCase()))||clips.find(c=>regex.test(c.name));
  const modes={idle:pick(['idle_loop','idle','idle_01'],/idle/i),walk:pick(['walk_forward_loop','walk_forward','walk_loop','walk'],/walk(?!.*(back|left|right|strafe))/i),run:pick(['jog_fwd_loop','jog_fwd','sprint_loop','sprint','run_forward_loop','run_forward','run_loop','run'],/(?:jog|sprint|run)(?!.*(?:back|left|right|strafe|_l_|_r_))/i)};
  modes.relaxed=modes.idle;
+ // Prefer one-handed sword clips; avoid death, ranged and two-handed clips.
+ const melee=clips.filter(c=>/attack|slash|strike|swing|chop/i.test(c.name)&&!/bow|gun|rifle|pistol|shoot|kick|punch|2h|two.hand|staff|shield|unarmed|magic/i.test(c.name));
+ const swordClips=melee.filter(c=>/sword|1h|one.hand|melee/i.test(c.name));
+ const attacks=swordClips.length?swordClips:melee;
+ modes.attack=attacks[0];modes.heavy=attacks[1]||attacks[0];modes.spin=attacks.find(c=>/spin|360/i.test(c.name))||attacks[2]||modes.heavy;
+ modes.guard=pick([],/(?:block|guard)(?!.*(?:hit|break))/i);
+ modes.combatIdle=pick([],/(?:sword|1h|melee|combat).*idle|idle.*(?:sword|1h|melee|combat)/i)||modes.idle;
  let active=null,modeNow='',matched=0;for(const k of lookup.keys())if(sourceBones.has(k))matched++;
  if(matched<10)throw Error('Esqueletos incompatibles: '+matched+' huesos comunes');
  function setMode(mode){if(modeNow===mode)return;modeNow=mode;const clip=modes[mode];if(mode==='bind'||!clip){mixer.stopAllAction();active=null;for(const [k,b] of lookup){const rest=targetRest.get(k);b.quaternion.copy(rest.q);b.position.copy(rest.p);}if(mode!=='bind')console.warn('Clip no encontrado: '+mode);return;}
- const next=mixer.clipAction(clip);if(next!==active){next.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();if(active)next.crossFadeFrom(active,.18,false);active=next;}if(mode==='relaxed'){mixer.setTime(.12);next.paused=true;}else next.paused=false;
+ const next=mixer.clipAction(clip);if(next!==active||/^(attack|heavy|spin|guard)$/.test(mode)){const strike=/^(attack|heavy|spin|guard)$/.test(mode);
+ next.reset().setLoop(strike?T.LoopOnce:T.LoopRepeat,strike?1:Infinity);next.clampWhenFinished=strike;
+ next.setEffectiveWeight(1).setEffectiveTimeScale(strike?clip.duration/(mode==='attack'?.42:.55):1).play();if(active&&active!==next)next.crossFadeFrom(active,strike?.06:.14,false);active=next;}if(mode==='relaxed'){mixer.setTime(.12);next.paused=true;}else next.paused=false;
  
  }
  function update(dt,mode){setMode(mode);if(!active)return;mixer.update(dt);
@@ -82,7 +91,7 @@ function makeController(group,baseAsset,animationAsset){
  if(k==='pelvis'){const ratio=tr.p.length()/Math.max(sr.p.length(),.0001);b.position.addScaledVector(source.position.clone().sub(sr.p),Math.min(2,Math.max(.5,ratio)));}
  }
  }
- return {update,dispose(){mixer.stopAllAction();mixer.uncacheRoot(src);skeleton.dispose();},modes,count};
+ return {update,lookup,dispose(){mixer.stopAllAction();mixer.uncacheRoot(src);skeleton.dispose();},modes,count};
 }
 
  async function create(cfg){const c={...defaults,...cfg},group=new T.Group();
@@ -121,8 +130,41 @@ function makeController(group,baseAsset,animationAsset){
 
  group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');
  const controller=makeController(group,assets[0][1],animationAsset),root=new T.Group(),scale=1.8/size.y;root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);
+ // A rigid socket follows the animated right palm, including wrist rotation.
+ let armed=false;
+ if(cfg.armed){
+ try{
+ const weapon=await load('models/modular/weapons/Sword.glb');
+ const hand=controller.lookup.get('hand_r'),index=controller.lookup.get('index_01_r'),pinky=controller.lookup.get('pinky_01_r'),middle=controller.lookup.get('middle_01_r');
+ if(!hand)throw Error('Right hand bone missing');
+ root.updateMatrixWorld(true);
+ const local=b=>hand.worldToLocal(b.getWorldPosition(new T.Vector3()));
+ const socket=new T.Group();socket.name='RightHandWeaponSocket';
+ const a=index?local(index):new T.Vector3(0,.04,0),z=pinky?local(pinky):new T.Vector3(0,-.04,0);
+ const palm=middle?local(middle):a.clone().add(z).multiplyScalar(.5);
+ socket.position.copy(palm).multiplyScalar(.78);
+ const axis=a.clone().sub(z).normalize();if(axis.lengthSq()<.1)axis.set(0,1,0);
+ const along=palm.clone().normalize();const normal=new T.Vector3().crossVectors(axis,along).normalize();
+ if(normal.lengthSq()<.1)socket.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis);
+ else{const x=new T.Vector3().crossVectors(axis,normal).normalize();socket.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,axis,normal));}
+ const sword=weapon.scene.clone(true);
+ sword.traverse(o=>{if(o.isMesh){o.geometry=o.geometry.clone();o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();o.castShadow=true;}});
+ const hs=hand.getWorldScale(new T.Vector3());socket.scale.set(.95/5.452775/Math.abs(hs.x),.95/5.452775/Math.abs(hs.y),.95/5.452775/Math.abs(hs.z));
+ socket.add(sword);hand.add(socket);armed=true;
+ }catch(e){console.warn('Sword attachment unavailable',e);}
+ }
  controller.update(0,'idle');
- return {root,animate(dt,speed){controller.update(dt,speed>.75?'run':speed>.08?'walk':'idle');},dispose(){controller.dispose();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});}};
+ return {root,animate(dt,speed,attack=0,skill=-1){
+ const strike=attack>0,requested=skill===2?'guard':skill===1?'spin':skill>=0?'heavy':'attack';
+ const mode=strike&&armed&&controller.modes[requested]?requested:speed>.75?'run':speed>.08?'walk':armed?'combatIdle':'idle';
+ controller.update(dt,mode);
+ // If this pack has no matching attack, retain locomotion and add a short articulated arm motion.
+ if(strike&&armed&&!controller.modes[requested]){
+ const t=1-Math.min(1,attack/(skill<0?.42:.55)),wave=Math.sin(Math.PI*t);
+ const rotate=(name,x,y,z)=>{const bone=controller.lookup.get(name);if(bone)bone.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(x*wave,y*wave,z*wave)));};
+ rotate('spine_03',0,.28,0);rotate('upperarm_r',-.6,.25,-.45);rotate('lowerarm_r',0,0,-.65);rotate('hand_r',.22,0,-.2);
+ }
+ },dispose(){controller.dispose();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});}};
  }
  return {create};
  }
