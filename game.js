@@ -761,9 +761,19 @@ function equipItem(name){
  item.qty--;if(item.qty<=0)p.inventory=p.inventory.filter(x=>x.qty>0);
  recalcEquipment();refreshEquipmentVisual();save();hud();openPanel('bag');msg(item.name+' equipado');
 }
+let modularGearRevision149=0,modularGearSignature149='';
+async function syncModularClothes149(){
+ const cfg=player.userData.appearance119;if(!cfg?.sex||!modularHero119)return;
+ const gear={chest:p.equipment?.chest||null,boots:p.equipment?.boots||null,helmet:p.equipment?.helmet||null};
+ const signature=JSON.stringify(gear);if(signature===modularGearSignature149)return;
+ modularGearSignature149=signature;const token=++modularGearRevision149;
+ try{const next=await window.MirModularAvatar.create(THREE,{...cfg,equipment:gear});if(token!==modularGearRevision149){next.dispose();return;}
+ const old=modularHero119;player.remove(old.root);player.add(next.root);modularHero119=next;old.dispose?.();
+ }catch(e){if(token===modularGearRevision149)modularGearSignature149='';console.warn('Modular clothing update',e);}
+}
 function refreshEquipmentVisual(){
  if(!player)return;
- if(modularHero119)return;
+ if(modularHero119){syncModularClothes149();return;}
  if(player.userData.gearVisual){player.remove(player.userData.gearVisual);player.userData.gearVisual=null;}
  // Keep rigged Dragonkin armor and sword; hide placeholder equipment meshes.
  if(dragonkin)return;
@@ -1248,7 +1258,7 @@ hud();load.textContent='Mundo preparado. ¡Adéntrate en el entorno!';document.g
 let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){update(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
 async function enterModular119(config){
  try{
-  modularHero119=await (config.sex?window.MirModularAvatar:window.MirWarrior).create(THREE,config);
+  modularHero119=await (config.sex?window.MirModularAvatar:window.MirWarrior).create(THREE,config.sex?{...config,equipment:p.equipment}:config);
   for(const child of [...player.children])if(child!==heroHealth.group)player.remove(child);
   player.add(modularHero119.root);player.userData.appearance119=config;
   player.userData.dragonkinReady=true;heroHealth.group.position.y=2.03;
