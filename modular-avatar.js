@@ -36,7 +36,7 @@ function copyMesh(o,group,kind,c,headOnly=false,slot=''){
 }
 
  const normalize=n=>String(n||'').replace(/^.*[|:]/,'').toLowerCase();
-function makeController(group,baseAsset,animationAsset){
+function makeController(group,baseAsset,animationAsset,extraAsset){
  const src=T.SkeletonUtils.clone(animationAsset.scene);src.updateMatrixWorld(true);
  const sourceBones=new Map(),sourceRest=new Map();
  src.traverse(o=>{if(o.isBone){const k=normalize(o.name);sourceBones.set(k,o);sourceRest.set(k,{q:o.quaternion.clone(),p:o.position.clone()});}});
@@ -65,23 +65,34 @@ function makeController(group,baseAsset,animationAsset){
  geo.computeBoundingBox();geo.computeBoundingSphere();
  const sk=new T.SkinnedMesh(geo,mesh.material);sk.userData.slot=mesh.userData.slot;sk.frustumCulled=false;sk.name=mesh.name;group.remove(mesh);group.add(sk);sk.bind(skeleton,new T.Matrix4());count++;
  }
- const mixer=new T.AnimationMixer(src),clips=animationAsset.animations;
+ const mixer=new T.AnimationMixer(src),clips=animationAsset.animations.slice();
+ // UAL2 shares the standard skeleton; only import clips with compatible bone bindings.
+ if(extraAsset){const extraBones=new Map();extraAsset.scene.traverse(o=>{if(o.isBone)extraBones.set(normalize(o.name),o);});
+ for(const clip of extraAsset.animations){const tracks=[];for(const t of clip.tracks){const m=/^(.+)\.(quaternion|position|scale)$/.exec(t.name);if(!m)continue;const k=normalize(m[1]),bone=sourceBones.get(k),other=extraBones.get(k);if(!bone||!other)continue;
+ if(Math.abs(bone.quaternion.dot(other.quaternion))<.98)continue;
+ const track=t.clone();track.name=bone.name+'.'+m[2];tracks.push(track);}
+ if(tracks.filter(t=>t.name.endsWith('.quaternion')).length>=15&&!clips.some(c=>c.name===clip.name))clips.push(new T.AnimationClip(clip.name,clip.duration,tracks));
+ }} 
  const pick=(exact,regex)=>clips.find(c=>exact.includes(c.name.toLowerCase()))||clips.find(c=>regex.test(c.name));
  const modes={idle:pick(['idle_loop','idle','idle_01'],/idle/i),walk:pick(['walk_forward_loop','walk_forward','walk_loop','walk'],/walk(?!.*(back|left|right|strafe))/i),run:pick(['jog_fwd_loop','jog_fwd','sprint_loop','sprint','run_forward_loop','run_forward','run_loop','run'],/(?:jog|sprint|run)(?!.*(?:back|left|right|strafe|_l_|_r_))/i)};
  modes.relaxed=modes.idle;
  // Prefer one-handed sword clips; avoid death, ranged and two-handed clips.
- const melee=clips.filter(c=>/attack|slash|strike|swing|chop/i.test(c.name)&&!/bow|gun|rifle|pistol|shoot|kick|punch|2h|two.hand|staff|shield|unarmed|magic/i.test(c.name));
- const swordClips=melee.filter(c=>/sword|1h|one.hand|melee/i.test(c.name));
- const attacks=swordClips.length?swordClips:melee;
- modes.attack=attacks[0];modes.heavy=attacks[1]||attacks[0];modes.spin=attacks.find(c=>/spin|360/i.test(c.name))||attacks[2]||modes.heavy;
- modes.guard=pick([],/(?:block|guard)(?!.*(?:hit|break))/i);
+ const melee=clips.filter(c=>/attack|slash|strike|swing|chop|thrust/i.test(c.name)&&!/bow|gun|rifle|pistol|shoot|kick|punch|2h|two.hand|staff|shield|unarmed|magic/i.test(c.name));
+ const used=new Set();
+ function unique(pool,pattern){const c=pool.find(c=>!used.has(c)&&pattern.test(c.name));if(c)used.add(c);return c;}
+ const swordClips=melee.filter(c=>/sword|1h|one.hand|melee/i.test(c.name)),pool=[...new Set([...swordClips,...melee])];
+ modes.spin=unique(pool,/spin|360|whirl|cyclone/i);
+ modes.guard=unique(clips,/(?:block|guard|parry)(?!.*(?:hit|break|walk|run))/i);
+ modes.cut=unique(pool,/overhead|downward|vertical|chop|heavy/i);
+ modes.fury=unique(pool,/combo|double|flurry|power|special/i);
+ modes.attack=unique(pool,/slash|swing|attack|strike/i);
  modes.combatIdle=pick([],/(?:sword|1h|melee|combat).*idle|idle.*(?:sword|1h|melee|combat)/i)||modes.idle;
  let active=null,modeNow='',matched=0;for(const k of lookup.keys())if(sourceBones.has(k))matched++;
  if(matched<10)throw Error('Esqueletos incompatibles: '+matched+' huesos comunes');
  function setMode(mode){if(modeNow===mode)return;modeNow=mode;const clip=modes[mode];if(mode==='bind'||!clip){mixer.stopAllAction();active=null;for(const [k,b] of lookup){const rest=targetRest.get(k);b.quaternion.copy(rest.q);b.position.copy(rest.p);}if(mode!=='bind')console.warn('Clip no encontrado: '+mode);return;}
- const next=mixer.clipAction(clip);if(next!==active||/^(attack|heavy|spin|guard)$/.test(mode)){const strike=/^(attack|heavy|spin|guard)$/.test(mode);
+ const next=mixer.clipAction(clip);if(next!==active||/^(attack|cut|fury|spin|guard)$/.test(mode)){const strike=/^(attack|cut|fury|spin|guard)$/.test(mode);
  next.reset().setLoop(strike?T.LoopOnce:T.LoopRepeat,strike?1:Infinity);next.clampWhenFinished=strike;
- next.setEffectiveWeight(1).setEffectiveTimeScale(strike?clip.duration/(mode==='attack'?.42:.55):1).play();if(active&&active!==next)next.crossFadeFrom(active,strike?.06:.14,false);active=next;}if(mode==='relaxed'){mixer.setTime(.12);next.paused=true;}else next.paused=false;
+ next.setEffectiveWeight(1).setEffectiveTimeScale(strike?clip.duration/({attack:.42,cut:.72,spin:.85,guard:.65,fury:1.05}[mode]||.55):1).play();if(active&&active!==next)next.crossFadeFrom(active,strike?.06:.14,false);active=next;}if(mode==='relaxed'){mixer.setTime(.12);next.paused=true;}else next.paused=false;
  
  }
  function update(dt,mode){setMode(mode);if(!active)return;mixer.update(dt);
@@ -103,7 +114,7 @@ function makeController(group,baseAsset,animationAsset){
  const paths=[['base',base+'Base Characters/Godot - UE/Superhero_'+c.sex+'_FullBody.gltf'],...new Set(['Body','Arms','Legs','Feet'].map(k=>c[k]).concat(c.shoulders||c.hood?['Ranger']:[]))].map(x=>typeof x==='string'?['outfit',outfitPath+c.sex+'_'+x+'.gltf',x]:x);
  if(c.sex==='Male'&&c.beard)paths.push(['beard',base+'Hairstyles/Origin at 0/glTF (Godot)/Hair_Beard.gltf']);
  if(c.hair!=='none'&&!c.hood)paths.push(['hair',base+'Hairstyles/Origin at 0/glTF (Godot)/'+c.hair+'.gltf']);
- const [assets,animationAsset]=await Promise.all([Promise.all(paths.map(async ([kind,path,set])=>[kind,await load(path),set])),load('models/modular/animation/Unreal-Godot/UAL1_Standard.glb')]);
+ const [assets,animationAsset,extraAsset]=await Promise.all([Promise.all(paths.map(async ([kind,path,set])=>[kind,await load(path),set])),load('models/modular/animation/Unreal-Godot/UAL1_Standard.glb'),cfg.armed?load('models/modular/animation/UAL 2/Unreal-Godot/UAL2_Standard.glb').catch(e=>{console.warn('Optional UAL2',e);return null;}):null]);
  let headTop=null,headCenter=null,headBounds=null;
  for(const [kind,asset,set] of assets){asset.scene.updateMatrixWorld(true);asset.scene.traverse(o=>{if(!o.isMesh)return;
   if(kind==='base'){
@@ -129,7 +140,7 @@ function makeController(group,baseAsset,animationAsset){
  });}
 
  group.updateMatrixWorld(true);const b=new T.Box3().setFromObject(group),size=b.getSize(new T.Vector3()),center=b.getCenter(new T.Vector3());if(!Number.isFinite(size.y)||size.y<.001)throw Error('Dimensiones inválidas');
- const controller=makeController(group,assets[0][1],animationAsset),root=new T.Group(),scale=1.8/size.y;root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);
+ const controller=makeController(group,assets[0][1],animationAsset,extraAsset),root=new T.Group(),scale=1.8/size.y;root.add(group);group.scale.setScalar(scale);group.position.set(-center.x*scale,-b.min.y*scale,-center.z*scale);
  // A rigid socket follows the animated right palm, including wrist rotation.
  let armed=false;
  if(cfg.armed){
@@ -155,15 +166,22 @@ function makeController(group,baseAsset,animationAsset){
  }
  controller.update(0,'idle');
  return {root,animate(dt,speed,attack=0,skill=-1){
- const strike=attack>0,requested=skill===2?'guard':skill===1?'spin':skill>=0?'heavy':'attack';
- const mode=strike&&armed&&controller.modes[requested]?requested:speed>.75?'run':speed>.08?'walk':armed?'combatIdle':'idle';
- controller.update(dt,mode);
- // If this pack has no matching attack, retain locomotion and add a short articulated arm motion.
- if(strike&&armed&&!controller.modes[requested]){
- const t=1-Math.min(1,attack/(skill<0?.42:.55)),wave=Math.sin(Math.PI*t);
- const rotate=(name,x,y,z)=>{const bone=controller.lookup.get(name);if(bone)bone.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(x*wave,y*wave,z*wave)));};
- rotate('spine_03',0,.28,0);rotate('upperarm_r',-.6,.25,-.45);rotate('lowerarm_r',0,0,-.65);rotate('hand_r',.22,0,-.2);
+ const strike=attack>0,requested=skill===2?'guard':skill===1?'spin':skill===3?'fury':skill===0?'cut':'attack';
+ const duration={attack:.42,cut:.72,spin:.85,guard:.65,fury:1.05}[requested];
+ const native=strike&&armed&&controller.modes[requested];
+ controller.update(dt,native?requested:strike&&armed?'combatIdle':speed>.75?'run':speed>.08?'walk':armed?'combatIdle':'idle');
+ group.rotation.y=0;
+ if(strike&&armed&&!native){
+ const t=Math.max(0,Math.min(1,1-attack/duration)),wave=Math.sin(Math.PI*t);
+ const rotate=(name,x,y,z)=>{const bone=controller.lookup.get(name);if(bone)bone.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(x,y,z)));};
+ const arm=(x,y,z,elbow,wrist)=>{rotate('upperarm_r',x,y,z);rotate('lowerarm_r',0,0,elbow);rotate('hand_r',0,wrist,0);};
+ if(requested==='spin'){group.rotation.y=2*Math.PI*t;arm(-.25*wave,.85*wave,-.7*wave,-.25*wave,.2*wave);rotate('spine_03',0,.35*wave,0);}
+ else if(requested==='guard'){arm(-.5*wave,.75*wave,-.8*wave,-1.1*wave,.25*wave);rotate('upperarm_l',-.35*wave,-.4*wave,.45*wave);rotate('lowerarm_l',0,0,.8*wave);rotate('spine_01',.15*wave,0,0);}
+ else if(requested==='cut'){const swing=Math.sin(2*Math.PI*t);arm(-1.35*wave,.2*wave,-.65*swing,-.85*wave,.3*swing);rotate('spine_03',.25*swing,0,0);}
+ else if(requested==='fury'){const swings=Math.sin(4*Math.PI*t)*wave;arm(-.55*wave,.9*swings,-.7*wave,-.65*wave,.45*swings);rotate('spine_03',.18*wave,.65*swings,0);}
+ else{arm(-.4*wave,.7*Math.sin(2*Math.PI*t),-.5*wave,-.65*wave,.3*wave);rotate('spine_03',0,.35*Math.sin(2*Math.PI*t),0);}
  }
+
  },dispose(){controller.dispose();root.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});}};
  }
  return {create};
