@@ -89,7 +89,7 @@ function makeController(group,baseAsset,animationAsset){
  const gear=cfg.equipment||{};
  if(gear.chest){c.Body='Ranger';c.shoulders=true;}
  if(gear.boots)c.Feet='Ranger';
- if(gear.helmet)c.hood=true;
+ // Hood remains a creator preference; helmets need their own compatible mesh.
   const outfitPath='models/modular/fantasy_outfits/Exports/glTF (Godot-Unreal)/Outfits/';
  const paths=[['base',base+'Base Characters/Godot - UE/Superhero_'+c.sex+'_FullBody.gltf'],...new Set(['Body','Arms','Legs','Feet'].map(k=>c[k]).concat(c.shoulders||c.hood?['Ranger']:[]))].map(x=>typeof x==='string'?['outfit',outfitPath+c.sex+'_'+x+'.gltf',x]:x);
  if(c.sex==='Male'&&c.beard)paths.push(['beard',base+'Hairstyles/Origin at 0/glTF (Godot)/Hair_Beard.gltf']);
