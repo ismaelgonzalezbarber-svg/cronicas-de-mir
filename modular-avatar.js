@@ -84,15 +84,17 @@ function makeController(group,baseAsset,animationAsset,extraAsset){
  modes.spin=unique(pool,/spin|360|whirl|cyclone/i);
  modes.guard=unique(clips,/(?:block|guard|parry)(?!.*(?:hit|break|walk|run))/i);
  modes.cut=unique(pool,/overhead|downward|vertical|chop|heavy/i);
- modes.fury=unique(pool,/combo|double|flurry|power|special/i);
+ // Furia repite un golpe individual cada medio segundo.
+ 
  modes.attack=unique(pool,/slash|swing|attack|strike/i);
+ modes.fury=unique(pool,/overhead|downward|vertical|chop|heavy|slash|swing|attack|strike/i)||modes.attack;
  modes.combatIdle=pick([],/(?:sword|1h|melee|combat).*idle|idle.*(?:sword|1h|melee|combat)/i)||modes.idle;
  let active=null,modeNow='',matched=0;for(const k of lookup.keys())if(sourceBones.has(k))matched++;
  if(matched<10)throw Error('Esqueletos incompatibles: '+matched+' huesos comunes');
  function setMode(mode){if(modeNow===mode)return;modeNow=mode;const clip=modes[mode];if(mode==='bind'||!clip){mixer.stopAllAction();active=null;for(const [k,b] of lookup){const rest=targetRest.get(k);b.quaternion.copy(rest.q);b.position.copy(rest.p);}if(mode!=='bind')console.warn('Clip no encontrado: '+mode);return;}
  const next=mixer.clipAction(clip);if(next!==active||/^(attack|cut|fury|spin|guard)$/.test(mode)){const strike=/^(attack|cut|fury|spin|guard)$/.test(mode);
- next.reset().setLoop(strike?T.LoopOnce:T.LoopRepeat,strike?1:Infinity);next.clampWhenFinished=strike;
- next.setEffectiveWeight(1).setEffectiveTimeScale(strike?clip.duration/({attack:.42,cut:.72,spin:.85,guard:.65,fury:1.05}[mode]||.55):1).play();if(active&&active!==next)next.crossFadeFrom(active,strike?.06:.14,false);active=next;}if(mode==='relaxed'){mixer.setTime(.12);next.paused=true;}else next.paused=false;
+ next.reset().setLoop(mode==='fury'?T.LoopRepeat:strike?T.LoopOnce:T.LoopRepeat,mode==='fury'?2:strike?1:Infinity);next.clampWhenFinished=strike;
+ next.setEffectiveWeight(1).setEffectiveTimeScale(strike?clip.duration/({attack:.42,cut:.55,spin:.5,guard:.65,fury:.5}[mode]||.55):1).play();if(active&&active!==next)next.crossFadeFrom(active,strike?.06:.14,false);active=next;}if(mode==='relaxed'){mixer.setTime(.12);next.paused=true;}else next.paused=false;
  
  }
  function update(dt,mode){setMode(mode);if(!active)return;mixer.update(dt);
@@ -167,7 +169,7 @@ function makeController(group,baseAsset,animationAsset,extraAsset){
  controller.update(0,'idle');
  return {root,animate(dt,speed,attack=0,skill=-1){
  const strike=attack>0,requested=skill===2?'guard':skill===1?'spin':skill===3?'fury':skill===0?'cut':'attack';
- const duration={attack:.42,cut:.72,spin:.85,guard:.65,fury:1.05}[requested];
+ const duration={attack:.42,cut:.55,spin:.5,guard:.65,fury:1}[requested];
  const native=strike&&armed&&controller.modes[requested];
  controller.update(dt,native?requested:strike&&armed?'combatIdle':speed>.75?'run':speed>.08?'walk':armed?'combatIdle':'idle');
  group.rotation.y=0;
@@ -178,7 +180,7 @@ function makeController(group,baseAsset,animationAsset,extraAsset){
  if(requested==='spin'){group.rotation.y=2*Math.PI*t;arm(-.25*wave,.85*wave,-.7*wave,-.25*wave,.2*wave);rotate('spine_03',0,.35*wave,0);}
  else if(requested==='guard'){arm(-.5*wave,.75*wave,-.8*wave,-1.1*wave,.25*wave);rotate('upperarm_l',-.35*wave,-.4*wave,.45*wave);rotate('lowerarm_l',0,0,.8*wave);rotate('spine_01',.15*wave,0,0);}
  else if(requested==='cut'){const swing=Math.sin(2*Math.PI*t);arm(-1.35*wave,.2*wave,-.65*swing,-.85*wave,.3*swing);rotate('spine_03',.25*swing,0,0);}
- else if(requested==='fury'){const swings=Math.sin(4*Math.PI*t)*wave;arm(-.55*wave,.9*swings,-.7*wave,-.65*wave,.45*swings);rotate('spine_03',.18*wave,.65*swings,0);}
+ else if(requested==='fury'){const phase=(t*2)%1,w=Math.sin(Math.PI*phase),swings=Math.sin(2*Math.PI*phase)*w;arm(-.55*w,.9*swings,-.7*w,-.65*w,.45*swings);rotate('spine_03',.18*w,.65*swings,0);}
  else{arm(-.4*wave,.7*Math.sin(2*Math.PI*t),-.5*wave,-.65*wave,.3*wave);rotate('spine_03',0,.35*Math.sin(2*Math.PI*t),0);}
  }
 

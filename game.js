@@ -398,7 +398,7 @@ function wolf(){const g=new THREE.Group(),fur=mat(0x34313b,.92),mane=mat(0x59465
 function spirit(){const g=new THREE.Group(),aura=new THREE.MeshStandardMaterial({color:0x5bc4d1,emissive:0x176c83,emissiveIntensity:1.8,transparent:true,opacity:.78});const core=new THREE.Mesh(new THREE.SphereGeometry(.58,24,18),aura);core.scale.set(.8,1.25,.62);core.position.y=1.35;g.add(core);const hood=new THREE.Mesh(new THREE.SphereGeometry(.43,18,12),mat(0x263e58,.5,.3));hood.position.set(0,1.82,-.02);hood.scale.set(1,.85,.8);g.add(hood);const face=new THREE.Mesh(new THREE.SphereGeometry(.25,16,12),mat(0x101c2a,.2,0));face.position.set(0,1.72,.34);g.add(face);const glow=mat(0xa6f7ff,.2,0,1.8);sphere(.07,glow,-.11,1.78,.57,g);sphere(.07,glow,.11,1.78,.57,g);for(let i=0;i<5;i++){const shard=new THREE.Mesh(new THREE.ConeGeometry(.14,.62,6),aura);shard.position.set(Math.sin(i*1.25)*.48,.45+(i%2)*.22,Math.cos(i*1.25)*.35);shard.rotation.z=Math.PI;g.add(shard);}g.userData.enemyParts={core};return g;}
 // Modelos GLB aportados por el usuario: jefe gigante y gólems de los alrededores.
 const GIANT_GOLEM_GLB_B64='models/model-25.glb';
-const LOW_GOLEM_GLB_B64='models/model-26.glb';
+const LOW_GOLEM_GLB_B64='models/magic_wolf.glb';
 let giantGolemTemplate=null,giantGolemAnimations=[],lowGolemTemplate=null;
 function parseEmbeddedGLB(encoded,onReady,onError){
  try{
@@ -450,17 +450,22 @@ function loadGolemAssets(){
   // Sustituye los gólems grises por el nuevo monstruo rigged con animaciones.
   for(const mob of mobs){
    const model=cloneRiggedModel(lowGolemTemplate);
-   fitModelToHeight(model,3.5); // monstruo ligeramente más alto que el Dragonkin (3.15)
-   mob.clear();
-   mob.add(model);
+   fitModelToHeight(model,1.25);
+   const visual=new THREE.Group();visual.add(model);
+   mob.add(visual);mob.userData.wolfVisual=visual;
+   if(mob.userData.healthBar)mob.userData.healthBar.group.position.y=1.65;
+   model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=false;}});
    mob.userData.golemLoaded=true;
    mob.userData.golemMixer=new THREE.AnimationMixer(model);
    mob.userData.golemActions={};
-   for(const clip of gltf.animations)mob.userData.golemActions[clip.name.split('|').pop().toLowerCase()]=mob.userData.golemMixer.clipAction(clip);
+   const clips=gltf.animations||[],find=re=>clips.find(c=>re.test(c.name));
+   const mapping={idle:find(/idle|stand|rest|breath/i),walk:find(/walk|run|trot|locomotion/i),attack:find(/attack|bite|slash|pounce/i),damage:find(/hit|damage|hurt/i)};
+   for(const [key,clip] of Object.entries(mapping))if(clip)mob.userData.golemActions[key]=mob.userData.golemMixer.clipAction(clip);
+   if(!mapping.idle&&clips.length===1&&!mapping.walk&&!mapping.attack&&!mapping.damage)mob.userData.golemActions.idle=mob.userData.golemMixer.clipAction(clips[0]);
    mob.userData.golemState='';
    playGolemAction(mob,'idle',true);
   }
- },err=>{console.error('No se pudo cargar el gólem low-poly',err);msg('No se pudo cargar el modelo de monstruos');});
+ },err=>{console.error('No se pudo cargar el lobo mágico',err);msg('No se pudo cargar el modelo de monstruos');});
  parseEmbeddedGLB(GIANT_GOLEM_GLB_B64,gltf=>{
   giantGolemTemplate=gltf.scene;
   giantGolemAnimations=gltf.animations||[];
@@ -471,7 +476,7 @@ function playGolemAction(mob,state,force=false){
  const actions=mob.userData.golemActions;
  if(!actions)return;
  const key=state.toLowerCase();
- const next=actions[key]||actions['idle'];
+ const next=actions[key]||(key==='walk'?actions.idle:null);
  if(!next)return;
  if(!force&&mob.userData.golemState===key)return;
  const prev=actions[mob.userData.golemState];
@@ -513,7 +518,7 @@ function attachGiantBossModel(group){
 }
 
 function safeVillage(x,z){return x>-53&&x<24&&z>-38&&z<24;}
-let mobs=[];for(let i=0;i<15;i++){const type='golem',obj=new THREE.Group();const centers=[[79,-23],[79,-5],[94,-23],[94,-5],[109,-14]],c=centers[Math.floor(i/3)],a=(i%3)*Math.PI*2/3;obj.position.set(c[0]+Math.cos(a)*2.8,0,c[1]+Math.sin(a)*2.8);obj.rotation.y=-Math.PI/2;obj.userData={type,hp:85,max:85,alive:true,cool:1+Math.random(),phase:i,golemLoaded:false};scene.add(obj);mobs.push(obj)}
+let mobs=[];for(let i=0;i<15;i++){const type='wolf',obj=new THREE.Group();const centers=[[79,-23],[79,-5],[94,-23],[94,-5],[109,-14]],c=centers[Math.floor(i/3)],a=(i%3)*Math.PI*2/3;obj.position.set(c[0]+Math.cos(a)*2.8,0,c[1]+Math.sin(a)*2.8);obj.rotation.y=-Math.PI/2;obj.userData={type,hp:85,max:85,alive:true,cool:1+Math.random(),phase:i,golemLoaded:false};scene.add(obj);mobs.push(obj)}
 loadGolemAssets();
 let boss=null;
 function spawnBoss(){
@@ -714,7 +719,7 @@ function makeHealthBar(parent,y,width=1.35){
  };
 }
 const heroHealth=makeHealthBar(player,2.45,1.15);
-for(const m of mobs)m.userData.healthBar=makeHealthBar(m,m.userData.type==='spirit'?2.35:2.05,1.15);
+for(const m of mobs)m.userData.healthBar=makeHealthBar(m,m.userData.type==='wolf'?1.65:m.userData.type==='spirit'?2.35:2.05,1.15);
 
 let move={x:0,y:0},stickActive=false,camYaw=0,camPitch=.22,camDistance=7.0,camDrag=false,lastX=0,lastY=0,lastTime=performance.now(),attackCD=0,specialCD=0;
 
@@ -893,10 +898,10 @@ function attack(){if(attackCD>0||energy76<8||(player.userData.attackAnim>0&&play
 const skills76=[{name:'Corte del Dragón',cd:5,cost:12,range:6,mult:2.4,color:0xffc34d},{name:'Torbellino espiritual',cd:8,cost:18,range:5,mult:1.8,color:0x50caff},{name:'Protección ancestral',cd:15,cost:15,range:0,mult:0,color:0x83ffad},{name:'Furia del Dragón',cd:30,cost:30,range:9,mult:4,color:0xff5533}];
 const cooldown76=[0,0,0,0];let shield76=0,energy76=100,tick76=0;
 function skillRank76(){return 1+Math.floor((p.lvl-1)/10)}
-function cast76(i){if(player.userData.attackAnim>0&&player.userData.skillAnim128>=0)return;const a=skills76[i];if(!a||cooldown76[i]>0||document.getElementById('modal').style.display==='flex')return;if(p.mp<a.cost)return msg('Maná insuficiente');if(i!==2&&safeVillage(player.position.x,player.position.z))return msg('Zona segura');const enemies=[...mobs,...(boss?[boss]:[])].filter(m=>m.userData.alive&&m.position.distanceTo(player.position)<=a.range&&!safeVillage(m.position.x,m.position.z));if(i!==2&&!enemies.length)return msg('No hay enemigos cerca');p.mp-=a.cost;cooldown76[i]=a.cd;player.userData.skillAnim128=i;player.userData.attackAnim=[.72,.85,.65,1.05][i];if(i===2)shield76=6;else{enemies.sort((x,y)=>x.position.distanceTo(player.position)-y.position.distanceTo(player.position));const hits=i===0?[enemies[0]]:enemies;for(const m of hits)damageEnemy(m,p.damage*a.mult*(1+.05*(skillRank76()-1)));}const ring=new THREE.Mesh(new THREE.TorusGeometry(i===2?.75:Math.max(1,a.range*.35),.075,8,48),new THREE.MeshBasicMaterial({color:a.color,transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=Math.PI/2;ring.position.copy(player.position);ring.position.y+=i===2?1:.25;scene.add(ring);combatEffects.push({mesh:ring,life:.65,maxLife:.65});msg(a.name);hud();save();}
+function cast76(i){if(player.userData.attackAnim>0&&player.userData.skillAnim128>=0)return;const a=skills76[i];if(!a||cooldown76[i]>0||document.getElementById('modal').style.display==='flex')return;if(p.mp<a.cost)return msg('Maná insuficiente');if(i!==2&&safeVillage(player.position.x,player.position.z))return msg('Zona segura');const enemies=[...mobs,...(boss?[boss]:[])].filter(m=>m.userData.alive&&m.position.distanceTo(player.position)<=a.range&&!safeVillage(m.position.x,m.position.z));if(i!==2&&!enemies.length)return msg('No hay enemigos cerca');p.mp-=a.cost;cooldown76[i]=a.cd;player.userData.skillAnim128=i;player.userData.attackAnim=[.55,.5,.65,1][i];if(i===2)shield76=6;else{enemies.sort((x,y)=>x.position.distanceTo(player.position)-y.position.distanceTo(player.position));const hits=i===0?[enemies[0]]:enemies;for(const m of hits)damageEnemy(m,p.damage*a.mult*(1+.05*(skillRank76()-1)));}const ring=new THREE.Mesh(new THREE.TorusGeometry(i===2?.75:Math.max(1,a.range*.35),.075,8,48),new THREE.MeshBasicMaterial({color:a.color,transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=Math.PI/2;ring.position.copy(player.position);ring.position.y+=i===2?1:.25;scene.add(ring);combatEffects.push({mesh:ring,life:.65,maxLife:.65});msg(a.name);hud();save();}
 window.cast76=cast76;
 function tickSkills76(dt){shield76=Math.max(0,shield76-dt);p.mp=Math.min(p.maxMp,p.mp+dt*Math.max(2,p.maxMp*.025));energy76=Math.min(100,energy76+dt*12);for(let i=0;i<4;i++){cooldown76[i]=Math.max(0,cooldown76[i]-dt);const el=document.getElementById('cd76'+i);const v=cooldown76[i]>0?String(Math.ceil(cooldown76[i])):'';if(el.textContent!==v)el.textContent=v;document.getElementById('skill76'+i).disabled=cooldown76[i]>0;}tick76+=dt;if(tick76>.15){tick76=0;hud();document.getElementById('energy76').style.width=energy76+'%';}}
-function special(){if(specialCD>0)return;if(p.mp<18){msg('Energía insuficiente');return}p.mp-=18;specialCD=3.5;const m=(target&&target.userData.alive)?target:nearest(8);if(m){player.userData.skillAnim128=0;player.userData.attackAnim=.72;damageEnemy(m,p.damage*2.2);msg('¡Técnica especial!')}else msg('No hay enemigos cerca');hud()}
+function special(){if(specialCD>0)return;if(p.mp<18){msg('Energía insuficiente');return}p.mp-=18;specialCD=3.5;const m=(target&&target.userData.alive)?target:nearest(8);if(m){player.userData.skillAnim128=0;player.userData.attackAnim=.55;damageEnemy(m,p.damage*2.2);msg('¡Técnica especial!')}else msg('No hay enemigos cerca');hud()}
 function potion(){if(!p.pots)return msg('No tienes pociones');if(p.hp>=p.maxHp)return msg('PV completos');p.pots--;p.hp=Math.min(p.maxHp,p.hp+55);hud();save()}
 function lockTarget(){const all=mobs.filter(m=>m.userData.alive);if(boss?.userData.alive)all.push(boss);if(!all.length){target=null;return msg('No hay objetivos')}all.sort((a,b)=>player.position.distanceTo(a.position)-player.position.distanceTo(b.position));target=all[0];msg('Objetivo fijado')}
 
@@ -1159,8 +1164,14 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
   if(d<15&&d>2.0){const v=new THREE.Vector3().subVectors(player.position,m.position).normalize();m.position.addScaledVector(v,1.2*dt);m.position.x=Math.max(73,m.position.x);m.position.z=THREE.MathUtils.clamp(m.position.z,-39,11);chasing=true;m.rotation.y=Math.atan2(v.x,v.z);}
   if(m.userData.golemMixer){
    m.userData.golemMixer.update(dt);
-   if(m.userData.golemState==='attack'&&m.userData.golemActions.attack&&!m.userData.golemActions.attack.isRunning())playGolemAction(m,chasing?'walk':'idle',true);
+   if(m.userData.golemState==='attack'&&(!m.userData.golemActions.attack||!m.userData.golemActions.attack.isRunning()))playGolemAction(m,chasing?'walk':'idle',true);
    else if(m.userData.golemState!=='attack')playGolemAction(m,chasing?'walk':'idle');
+  }
+  if(m.userData.wolfVisual){
+   const v=m.userData.wolfVisual,actions=m.userData.golemActions||{};
+   const wind=m.userData.attackWindup||0;
+   v.position.y=chasing&&!actions.walk?.035*Math.abs(Math.sin(performance.now()*.012+m.userData.phase)):0;
+   v.position.z=wind>0&&!actions.attack?.22*Math.sin(Math.PI*(1-wind/.28)):0;
   }
   if(d<2.65){
    m.rotation.y=Math.atan2(player.position.x-m.position.x,player.position.z-m.position.z);
