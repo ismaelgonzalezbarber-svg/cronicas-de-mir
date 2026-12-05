@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#101820">
+<script>
+/* The modular creator is the default entry; only its saved profile opens the world. */
+(function(){let valid=false;try{const p=JSON.parse(localStorage.getItem('mirModular139')||'null');valid=['Male','Female'].includes(p?.sex);}catch(e){}if(new URLSearchParams(location.search).get('avatar')!=='modular'||!valid)location.replace('modular-preview.html?v=152');})();
+</script>
 <title>Crónicas de MIR — Mundo 3D</title>
 
 
@@ -32,7 +36,7 @@
  <div id="bossbar" class="panel"><b id="bossname">SEÑOR DE LAS RUINAS</b><div class="bar"><div id="bosshp" class="fill" style="background:#a34bc0"></div></div></div>
  <div id="quest" class="panel"><b>📜 ENCARGO</b><br><span id="questText">Derrota 4 criaturas sombrías (0/4)</span></div>
  <div id="message"></div>
- <div id="hint">Capítulo CXLVIII: Aventureros</div>
+ <div id="hint">Capítulo CLI: Combate</div>
  <div id="controls">
   <div id="stick" aria-label="Joystick: arriba, abajo, izquierda, derecha y diagonales"><div id="knob"></div></div>
   <div id="skills">
@@ -47,5 +51,5 @@
 <script src="character.js?v=119"></script>
 <script src="female-warrior.js?v=138"></script>
 <script src="character-creator.js?v=134"></script>
-<script src="modular-avatar.js?v=148"></script><script src="game.js?v=148-modular"></script>
+<script src="modular-avatar.js?v=153"></script><script src="game.js?v=153"></script>
 </body></html>

@@ -761,9 +761,19 @@ function equipItem(name){
  item.qty--;if(item.qty<=0)p.inventory=p.inventory.filter(x=>x.qty>0);
  recalcEquipment();refreshEquipmentVisual();save();hud();openPanel('bag');msg(item.name+' equipado');
 }
+let modularGearRevision149=0,modularGearSignature149='';
+async function syncModularClothes149(){
+ const cfg=player.userData.appearance119;if(!cfg?.sex||!modularHero119)return;
+ const gear={chest:p.equipment?.chest||null,boots:p.equipment?.boots||null,helmet:p.equipment?.helmet||null};
+ const signature=JSON.stringify(gear);if(signature===modularGearSignature149)return;
+ modularGearSignature149=signature;const token=++modularGearRevision149;
+ try{const next=await window.MirModularAvatar.create(THREE,{...cfg,equipment:gear,armed:true});if(token!==modularGearRevision149){next.dispose();return;}
+ const old=modularHero119;player.remove(old.root);player.add(next.root);modularHero119=next;old.dispose?.();
+ }catch(e){if(token===modularGearRevision149)modularGearSignature149='';console.warn('Modular clothing update',e);}
+}
 function refreshEquipmentVisual(){
  if(!player)return;
- if(modularHero119)return;
+ if(modularHero119){syncModularClothes149();return;}
  if(player.userData.gearVisual){player.remove(player.userData.gearVisual);player.userData.gearVisual=null;}
  // Keep rigged Dragonkin armor and sword; hide placeholder equipment meshes.
  if(dragonkin)return;
@@ -879,14 +889,14 @@ function damageEnemy(entity,amount){
  if(entity!==boss&&entity.userData.golemMixer)playGolemAction(entity,'damage',true);
  if(entity.userData.hp<=0)defeat(entity);
 }
-function attack(){if(attackCD>0||energy76<8)return;energy76-=8;player.userData.skillAnim128=-1;player.userData.attackAnim=.42;attackCD=.58;const m=(target&&target.userData.alive&&player.position.distanceTo(target.position)<4.2)?target:nearest(4.2);if(!m){msg('Acércate a un enemigo');return}damageEnemy(m,p.damage);const dir=new THREE.Vector3().subVectors(m.position,player.position).normalize();m.position.addScaledVector(dir,.22);if(m.userData.hp>0)msg('¡Impacto!')}
+function attack(){if(attackCD>0||energy76<8||(player.userData.attackAnim>0&&player.userData.skillAnim128>=0))return;energy76-=8;player.userData.skillAnim128=-1;player.userData.attackAnim=.42;attackCD=.58;const m=(target&&target.userData.alive&&player.position.distanceTo(target.position)<4.2)?target:nearest(4.2);if(!m){msg('Acércate a un enemigo');return}damageEnemy(m,p.damage);const dir=new THREE.Vector3().subVectors(m.position,player.position).normalize();m.position.addScaledVector(dir,.22);if(m.userData.hp>0)msg('¡Impacto!')}
 const skills76=[{name:'Corte del Dragón',cd:5,cost:12,range:6,mult:2.4,color:0xffc34d},{name:'Torbellino espiritual',cd:8,cost:18,range:5,mult:1.8,color:0x50caff},{name:'Protección ancestral',cd:15,cost:15,range:0,mult:0,color:0x83ffad},{name:'Furia del Dragón',cd:30,cost:30,range:9,mult:4,color:0xff5533}];
 const cooldown76=[0,0,0,0];let shield76=0,energy76=100,tick76=0;
 function skillRank76(){return 1+Math.floor((p.lvl-1)/10)}
-function cast76(i){const a=skills76[i];if(!a||cooldown76[i]>0||document.getElementById('modal').style.display==='flex')return;if(p.mp<a.cost)return msg('Maná insuficiente');if(i!==2&&safeVillage(player.position.x,player.position.z))return msg('Zona segura');const enemies=[...mobs,...(boss?[boss]:[])].filter(m=>m.userData.alive&&m.position.distanceTo(player.position)<=a.range&&!safeVillage(m.position.x,m.position.z));if(i!==2&&!enemies.length)return msg('No hay enemigos cerca');p.mp-=a.cost;cooldown76[i]=a.cd;player.userData.skillAnim128=i;player.userData.attackAnim=.55;if(i===2)shield76=6;else{enemies.sort((x,y)=>x.position.distanceTo(player.position)-y.position.distanceTo(player.position));const hits=i===0?[enemies[0]]:enemies;for(const m of hits)damageEnemy(m,p.damage*a.mult*(1+.05*(skillRank76()-1)));}const ring=new THREE.Mesh(new THREE.TorusGeometry(i===2?.75:Math.max(1,a.range*.35),.075,8,48),new THREE.MeshBasicMaterial({color:a.color,transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=Math.PI/2;ring.position.copy(player.position);ring.position.y+=i===2?1:.25;scene.add(ring);combatEffects.push({mesh:ring,life:.65,maxLife:.65});msg(a.name);hud();save();}
+function cast76(i){if(player.userData.attackAnim>0&&player.userData.skillAnim128>=0)return;const a=skills76[i];if(!a||cooldown76[i]>0||document.getElementById('modal').style.display==='flex')return;if(p.mp<a.cost)return msg('Maná insuficiente');if(i!==2&&safeVillage(player.position.x,player.position.z))return msg('Zona segura');const enemies=[...mobs,...(boss?[boss]:[])].filter(m=>m.userData.alive&&m.position.distanceTo(player.position)<=a.range&&!safeVillage(m.position.x,m.position.z));if(i!==2&&!enemies.length)return msg('No hay enemigos cerca');p.mp-=a.cost;cooldown76[i]=a.cd;player.userData.skillAnim128=i;player.userData.attackAnim=[.72,.85,.65,1.05][i];if(i===2)shield76=6;else{enemies.sort((x,y)=>x.position.distanceTo(player.position)-y.position.distanceTo(player.position));const hits=i===0?[enemies[0]]:enemies;for(const m of hits)damageEnemy(m,p.damage*a.mult*(1+.05*(skillRank76()-1)));}const ring=new THREE.Mesh(new THREE.TorusGeometry(i===2?.75:Math.max(1,a.range*.35),.075,8,48),new THREE.MeshBasicMaterial({color:a.color,transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=Math.PI/2;ring.position.copy(player.position);ring.position.y+=i===2?1:.25;scene.add(ring);combatEffects.push({mesh:ring,life:.65,maxLife:.65});msg(a.name);hud();save();}
 window.cast76=cast76;
 function tickSkills76(dt){shield76=Math.max(0,shield76-dt);p.mp=Math.min(p.maxMp,p.mp+dt*Math.max(2,p.maxMp*.025));energy76=Math.min(100,energy76+dt*12);for(let i=0;i<4;i++){cooldown76[i]=Math.max(0,cooldown76[i]-dt);const el=document.getElementById('cd76'+i);const v=cooldown76[i]>0?String(Math.ceil(cooldown76[i])):'';if(el.textContent!==v)el.textContent=v;document.getElementById('skill76'+i).disabled=cooldown76[i]>0;}tick76+=dt;if(tick76>.15){tick76=0;hud();document.getElementById('energy76').style.width=energy76+'%';}}
-function special(){if(specialCD>0)return;if(p.mp<18){msg('Energía insuficiente');return}p.mp-=18;specialCD=3.5;const m=(target&&target.userData.alive)?target:nearest(8);if(m){player.userData.attackAnim=.55;damageEnemy(m,p.damage*2.2);msg('¡Técnica especial!')}else msg('No hay enemigos cerca');hud()}
+function special(){if(specialCD>0)return;if(p.mp<18){msg('Energía insuficiente');return}p.mp-=18;specialCD=3.5;const m=(target&&target.userData.alive)?target:nearest(8);if(m){player.userData.skillAnim128=0;player.userData.attackAnim=.72;damageEnemy(m,p.damage*2.2);msg('¡Técnica especial!')}else msg('No hay enemigos cerca');hud()}
 function potion(){if(!p.pots)return msg('No tienes pociones');if(p.hp>=p.maxHp)return msg('PV completos');p.pots--;p.hp=Math.min(p.maxHp,p.hp+55);hud();save()}
 function lockTarget(){const all=mobs.filter(m=>m.userData.alive);if(boss?.userData.alive)all.push(boss);if(!all.length){target=null;return msg('No hay objetivos')}all.sort((a,b)=>player.position.distanceTo(a.position)-player.position.distanceTo(b.position));target=all[0];msg('Objetivo fijado')}
 
@@ -1248,7 +1258,7 @@ hud();load.textContent='Mundo preparado. ¡Adéntrate en el entorno!';document.g
 let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){update(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
 async function enterModular119(config){
  try{
-  modularHero119=await (config.sex?window.MirModularAvatar:window.MirWarrior).create(THREE,config);
+  modularHero119=await (config.sex?window.MirModularAvatar:window.MirWarrior).create(THREE,config.sex?{...config,equipment:p.equipment,armed:true}:config);
   for(const child of [...player.children])if(child!==heroHealth.group)player.remove(child);
   player.add(modularHero119.root);player.userData.appearance119=config;
   player.userData.dragonkinReady=true;heroHealth.group.position.y=2.03;
@@ -1256,7 +1266,7 @@ async function enterModular119(config){
   creatorOpen119=false;msg('Bienvenido, '+config.name);
  }catch(e){console.error('Warrior fallback',e);modularHero119=null;creatorOpen119=false;const oldSword=player.userData.animParts?.sword;if(oldSword)oldSword.visible=false;}
 }
-try{const useModular=new URLSearchParams(location.search).get('avatar')==='modular';const savedModular=useModular?JSON.parse(localStorage.getItem('mirModular139')||'null'):null;if(savedModular&&['Male','Female'].includes(savedModular.sex)){enterModular119({...savedModular,name:String(savedModular.name||'Aventurero').slice(0,24)});}else window.MirCreator.open(THREE,enterModular119);}catch(e){console.error('Character creator fallback',e);enterModular119(window.MirCharacter?.defaults||{});}
+try{const savedModular=JSON.parse(localStorage.getItem('mirModular139')||'null');if(savedModular&&['Male','Female'].includes(savedModular.sex)){enterModular119({...savedModular,name:String(savedModular.name||'Aventurero').slice(0,24)});}else location.replace('modular-preview.html?v=152');}catch(e){console.error('Modular profile unavailable',e);location.replace('modular-preview.html?v=152');}
 
 
 function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{
