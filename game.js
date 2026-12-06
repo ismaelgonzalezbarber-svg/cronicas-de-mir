@@ -63,7 +63,11 @@ renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmic
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb7c0);scene.fog=new THREE.Fog(0x9bb7c0,65,195);
 const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,220);
 const hemi=new THREE.HemisphereLight(0xdcecff,0x40513a,1.18);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffe7c4,1.48);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=4.5;sun.shadow.bias=-0.00015;sun.shadow.normalBias=.025;sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe7c4,1.48);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=4.5;sun.shadow.bias=-0.00015;sun.shadow.normalBias=.025;sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);scene.add(sun.target);
+// Keep the same soft shadow coverage around the hero throughout the world.
+let shadowScan173=0;const shadowMaterials173=new WeakSet();
+function updateWorldShadows173(dt){if(mobileQuality)return;const step=110/2048,x=Math.round(player.position.x/step)*step,z=Math.round(player.position.z/step)*step;sun.target.position.set(x,0,z);sun.position.set(x-25,38,z+18);shadowScan173-=dt;if(shadowScan173>0)return;shadowScan173=.8;scene.traverse(o=>{if(!o.isMesh||!o.castShadow)return;for(const m of (Array.isArray(o.material)?o.material:[o.material])){if(!m||shadowMaterials173.has(m))continue;shadowMaterials173.add(m);if((m.transparent||m.alphaMap)&& (m.map||m.alphaMap)&&m.opacity>=.95&&m.alphaTest<.4){m.alphaTest=.45;m.needsUpdate=true;}}});}
+
 function makeSurfaceTexture(base,seed=1,scale=1){
  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
  x.fillStyle=base;x.fillRect(0,0,256,256);
@@ -465,7 +469,7 @@ function loadGolemAssets(){
    const visual=new THREE.Group();visual.add(fitWolf(model,1.375));
    mob.add(visual);mob.userData.wolfVisual=visual;
    if(mob.userData.healthBar)mob.userData.healthBar.group.position.y=1.78;
-   model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=false;}});
+   model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=!mobileQuality;}});
    mob.userData.golemLoaded=true;
    mob.userData.golemMixer=new THREE.AnimationMixer(model);
    mob.userData.golemActions={};
@@ -1054,7 +1058,7 @@ function shenVisibleBounds74(root){
  });
  return bounds.isEmpty()?new THREE.Box3().setFromObject(root):bounds;
 }
-function loadNPC73(i){if(i>=mainNPC73.length)return;const v=mainNPC73[i];parseEmbeddedGLB(npcModels73[i],gl=>{try{const model=gl.scene;model.updateMatrixWorld(true);const b=i===2?shenVisibleBounds74(model):new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(!Number.isFinite(sz.y)||sz.y<=0)throw Error('NPC bounds');const f=(i===2?1.72:1.85)/sz.y;const holder=new THREE.Group();holder.add(model);holder.scale.setScalar(f);holder.position.set(-c.x*f,-b.min.y*f,-c.z*f);model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=i===2;}});for(const child of [...v.g.children])if(!child.isSprite)v.g.remove(child);v.g.add(holder);v.g.rotation.y=i===1?Math.PI:i===2?3*Math.PI/2:0;if(i===2){v.g.position.y=surfaceY(v.x,v.z);for(const child of v.g.children)if(child.isSprite)child.position.y=2.04;}}catch(e){console.warn('NPC fallback',e);}loadNPC73(i+1);},e=>{console.warn('NPC fallback',e);loadNPC73(i+1);});}loadNPC73(0);
+function loadNPC73(i){if(i>=mainNPC73.length)return;const v=mainNPC73[i];parseEmbeddedGLB(npcModels73[i],gl=>{try{const model=gl.scene;model.updateMatrixWorld(true);const b=i===2?shenVisibleBounds74(model):new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(!Number.isFinite(sz.y)||sz.y<=0)throw Error('NPC bounds');const f=(i===2?1.72:1.85)/sz.y;const holder=new THREE.Group();holder.add(model);holder.scale.setScalar(f);holder.position.set(-c.x*f,-b.min.y*f,-c.z*f);model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=!mobileQuality;}});for(const child of [...v.g.children])if(!child.isSprite)v.g.remove(child);v.g.add(holder);v.g.rotation.y=i===1?Math.PI:i===2?3*Math.PI/2:0;if(i===2){v.g.position.y=surfaceY(v.x,v.z);for(const child of v.g.children)if(child.isSprite)child.position.y=2.04;}}catch(e){console.warn('NPC fallback',e);}loadNPC73(i+1);},e=>{console.warn('NPC fallback',e);loadNPC73(i+1);});}loadNPC73(0);
 
 const stock72=[{name:'Espada de la aldea',icon:'⚔️',slot:'weapon',attack:8,price:100},{name:'Casco de viajero',icon:'🪖',slot:'helmet',defense:2,hp:10,price:65},{name:'Túnica reforzada',icon:'🛡️',slot:'chest',defense:4,hp:20,price:120},{name:'Botas de viajero',icon:'🥾',slot:'boots',defense:2,hp:8,price:55}];
 let near72=null;
@@ -1321,7 +1325,7 @@ function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMa
 window.addEventListener('resize',resize);
 try{const d=JSON.parse(localStorage.getItem('mirWorld3D'));if(d){Object.assign(p,d.p);kills=d.kills||0;questKills=d.questKills||0;bossRespawnAt=Number(d.bossRespawnAt)||0}}catch(e){} if(!Array.isArray(p.inventory))p.inventory=[];migratePotions165();ensureEquipment();clearLegacyLoot162();recalcEquipment();refreshEquipmentVisual();save();
 hud();load.textContent='Mundo preparado. ¡Adéntrate en el entorno!';document.getElementById('loading').style.display='none';
-let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){vegetationWind162.value=t*.001;update(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
+let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){vegetationWind162.value=t*.001;update(dt);updateWorldShadows173(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
 function updateHeroPortrait(root){
  const img=document.getElementById('heroPortrait');if(!img||!root)return;
  const previous=renderer.getRenderTarget(),target=new THREE.WebGLRenderTarget(192,192);
@@ -1437,7 +1441,7 @@ installForest("models/model-35.glb",1);
      const geo=o.geometry.clone();geo.applyMatrix4(o.matrixWorld);geo.translate(-c.x,-b.min.y,-c.z);geo.scale(1/sz.y,1/sz.y,1/sz.y);
      const mesh=new THREE.InstancedMesh(geo,Array.isArray(o.material)?o.material.map(m=>windMaterial162(m,.085)):windMaterial162(o.material,.085),points.length),d=new THREE.Object3D();
      points.forEach((p,i)=>{d.position.set(p.x,surfaceY(p.x,p.z)-.04,p.z);d.rotation.y=p.angle;d.scale.setScalar(p.scale*(p.bush?.95:.48));d.updateMatrix();mesh.setMatrixAt(i,d.matrix);});
-     mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=!mobileQuality;scene.add(mesh);
+     mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=!mobileQuality;mesh.receiveShadow=!mobileQuality;if(!Array.isArray(o.material)){const mat=o.material;if(mat.transparent||mat.alphaTest>0||mat.alphaMap){mesh.customDepthMaterial=windMaterial162(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:mat.map,alphaMap:mat.alphaMap,alphaTest:Math.max(mat.alphaTest||0,.45),side:THREE.DoubleSide}),.085);}}scene.add(mesh);
     });
    }
   },e=>console.warn('Vegetación opcional no disponible',e));
