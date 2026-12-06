@@ -554,7 +554,8 @@ const ENEMY_FORMATION={packCenters:[[79,-17],[79,-11],[91,-17],[91,-11],[103,-17
 const BEAR_FORMATION={...ENEMY_FORMATION,packCenters:ENEMY_FORMATION.packCenters.map(([x,z])=>[42-(z+14),x]),boss:[42,142],guardianOffsets:[[-4,-10],[4,-10]],facing:Math.PI};
 function encounterSpawns(f){const out=[];for(const [x,z] of f.packCenters)for(let i=0;i<f.packSize;i++){const a=i*Math.PI*2/f.packSize;out.push({x:x+Math.cos(a)*f.packRadius,z:z+Math.sin(a)*f.packRadius,guardian:false});}for(const [dx,dz] of f.guardianOffsets)out.push({x:f.boss[0]+dx,z:f.boss[1]+dz,guardian:true});return out;}
 let mobs=[];for(const [i,spawn] of encounterSpawns(ENEMY_FORMATION).entries()){const obj=new THREE.Group();obj.position.set(spawn.x,0,spawn.z);obj.rotation.y=ENEMY_FORMATION.facing;obj.userData={type:'wolf',hp:85,max:85,alive:true,cool:0,phase:i,home:obj.position.clone(),guardian:spawn.guardian,golemLoaded:false,returning:false};scene.add(obj);mobs.push(obj);}
-for(const [i,spawn] of encounterSpawns(BEAR_FORMATION).entries()){const obj=new THREE.Group();obj.position.set(spawn.x,surfaceY(spawn.x,spawn.z),spawn.z);obj.rotation.y=BEAR_FORMATION.facing;obj.userData={type:'bear',hp:115,max:115,alive:false,cool:0,phase:i,home:obj.position.clone(),guardian:spawn.guardian,golemLoaded:false,returning:false};scene.add(obj);mobs.push(obj);}
+const BEARS_ENABLED182=false;
+if(BEARS_ENABLED182)for(const [i,spawn] of encounterSpawns(BEAR_FORMATION).entries()){const obj=new THREE.Group();obj.position.set(spawn.x,surfaceY(spawn.x,spawn.z),spawn.z);obj.rotation.y=BEAR_FORMATION.facing;obj.userData={type:'bear',hp:115,max:115,alive:false,cool:0,phase:i,home:obj.position.clone(),guardian:spawn.guardian,golemLoaded:false,returning:false};scene.add(obj);mobs.push(obj);}
 // Patrol within each original spawn's neighbourhood; combat return is independent.
 function patrolWolf170(m,dt){
  const u=m.userData,home=u.home,r=u.guardian?.85:1.25;
@@ -615,12 +616,12 @@ function spawnBearBoss178(){
  if(bearBoss||!bearTemplate)return;
  const m=new THREE.Group();m.position.set(42,surfaceY(42,142),142);m.rotation.y=BEAR_FORMATION.facing;m.userData={type:'bear',hp:2200,max:2200,cool:1.2,alive:true,isGiantBoss:true,home:m.position.clone(),returning:false,giantAttackPulse:0,giantAnimTime:0};bearBoss=m;scene.add(m);attachBear178(m);m.userData.healthBar=makeHealthBar(m,5.0,3.24);
 }
-parseEmbeddedGLB('models/realistic_animated_bear_3d_model.glb',g=>{bearTemplate=g.scene;bearAnimations=g.animations||[];for(const m of mobs)if(m.userData.type==='bear'){attachBear178(m);m.userData.alive=true;}},e=>{console.error('Modelo de osos',e);msg('No se pudo cargar el modelo de osos');});
+if(BEARS_ENABLED182)parseEmbeddedGLB('models/realistic_animated_bear_3d_model.glb',g=>{bearTemplate=g.scene;bearAnimations=g.animations||[];for(const m of mobs)if(m.userData.type==='bear'){attachBear178(m);m.userData.alive=true;}},e=>{console.error('Modelo de osos',e);msg('No se pudo cargar el modelo de osos');});
 function bossRef178(){return boss;}
 function spawnBoss(){
  if(boss)return;
  boss=new THREE.Group();
- boss.position.set(ENEMY_FORMATION.boss[0],0,ENEMY_FORMATION.boss[1]);boss.rotation.y=-Math.PI/2;
+ boss.position.set(ENEMY_FORMATION.boss[0],surfaceY(...ENEMY_FORMATION.boss),ENEMY_FORMATION.boss[1]);boss.rotation.y=-Math.PI/2;
  boss.userData={hp:1800,max:1800,cool:1.2,alive:true,isGiantBoss:true,home:boss.position.clone(),returning:false,giantAttackPulse:0,giantAnimTime:0};
  scene.add(boss);
  if(giantGolemTemplate)attachGiantBossModel(boss);
@@ -777,8 +778,8 @@ function makeHealthBar(parent,y,width=1.35){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=112;
  const ctx=canvas.getContext('2d'),texture=new THREE.CanvasTexture(canvas);
  texture.encoding=THREE.sRGBEncoding;texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;
- const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:true,depthWrite:false,toneMapped:false}));
- const labelWidth=parent.userData.isGiantBoss?3.7:2.25;sprite.scale.set(labelWidth,labelWidth*112/512,1);sprite.renderOrder=30;group.add(sprite);
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:!parent.userData.isGiantBoss,depthWrite:false,toneMapped:false}));
+ const labelWidth=parent.userData.isGiantBoss?3.7:2.25;sprite.scale.set(labelWidth,labelWidth*112/512,1);sprite.renderOrder=parent.userData.isGiantBoss?10000:30;group.add(sprite);
  const name=parent.userData.type==='bear'?(parent.userData.isGiantBoss?'Oso Alfa de Nivel 9':'Oso Salvaje de Nivel 7'):(parent.userData.isGiantBoss?'Lobo Alfa de Nivel 7':'Lobo Mágico de Nivel 5');
  let previous='';
  function redraw(value,show=false){group.visible=show;if(!show)return;const max=parent.userData.max||1,hp=Math.max(0,Math.ceil(value*max)),key=hp+'/'+max+'/'+show;if(key===previous)return;previous=key;
@@ -892,13 +893,13 @@ function defeat(m){
  m.userData.alive=false;
  scene.remove(m);
  if(!wasBoss){m.userData.respawnAt=Date.now()+15000+Math.random()*5000;m.userData.golemMixer?.stopAllAction();}
- kills++;questKills++;
+ kills++;questKills++;p.bestiary182=p.bestiary182||{};const species=wasBoss?'alpha':'wolf';p.bestiary182[species]=(p.bestiary182[species]||0)+1;
  const goldReward=wasBoss?250:12,xpReward=wasBoss?250:42;
  p.gold+=goldReward;gainXP(xpReward);
  floatingCombatText(m.position,'+'+goldReward+' 🪙','#ffd45c');
  msg('+'+xpReward+' EXP · +'+goldReward+' oro');
  if(questKills>=4){questKills=0;p.gold+=60;msg('Encargo cumplido: +60 monedas')}
- document.getElementById('questText').textContent=`Derrota 4 criaturas sombrías (${questKills}/4)`;
+ document.getElementById('questText').textContent=`Derrota 4 lobos mágicos (${questKills}/4)`;
  if(wasBoss){if(m===bearBoss)bearBossRespawnAt=Date.now()+300000;else bossRespawnAt=Date.now()+300000;m.userData.giantMixer?.stopAllAction();m.userData.healthBar?.texture.dispose();m.userData.healthBar?.sprite.material.dispose();if(m===bearBoss)bearBoss=null;else boss=null;document.getElementById('bossbar').style.display='none';msg('¡Jefe derrotado!')}
  save();hud()
 }
@@ -1026,7 +1027,9 @@ function smithItemCard(item,kind,index){
  const action=level>=5?'MÁXIMO +5':`<button style="width:100%;min-height:40px;margin-top:6px" ${can?'':'disabled'} onclick="smithUpgrade('${kind}',${index})">MEJORAR A +${level+1} · 🪙 ${cost.gold}</button>`;
  return `<div class="panel" style="margin:7px 0;padding:9px"><b>${item.icon||'⚔️'} ${item.name} <span style="color:#eac77f">+${level}</span></b><p>${stats}</p><p style="font-size:10px">Coste: ${materials}</p>${action}</div>`;
 }
-function openSmith(){return '<h2>Forja de la Aldea</h2><p>El nuevo sistema de materiales y mejoras está pendiente de definir.</p><p>Oro disponible: '+p.gold+'</p>';}
+function openSmith(){return '<h2>Forja de la Aldea</h2><p>Refuerzo de equipo equipado · hasta +5.</p><p>Oro disponible: '+p.gold+'</p>'+EQUIP_SLOTS.map(([slot,label],i)=>{const it=p.equipment[slot],rank=Math.max(0,Math.min(5,Number(it?.reinforce182)||0));return '<p>'+label+': '+(it?inventoryEscape162(it.name)+' +'+rank:'Vacío')+(it&&rank<5?' <button onclick="reinforce182('+i+')">Mejorar · '+(80*(rank+1))+' oro</button>':'')+'</p>';}).join('');}
+window.reinforce182=i=>{if(!smithNearby)return msg('Acércate al herrero');const slot=EQUIP_SLOTS[i]?.[0],it=p.equipment[slot];if(!it)return;const rank=Math.max(0,Math.min(5,Number(it.reinforce182)||0)),cost=80*(rank+1);if(rank>=5)return msg('Refuerzo máximo');if(p.gold<cost)return msg('Oro insuficiente');p.gold-=cost;it.reinforce182=rank+1;if(slot==='weapon')it.attack=(Number(it.attack)||0)+3;else{it.defense=(Number(it.defense)||0)+2;it.hp=(Number(it.hp)||0)+5;}recalcEquipment();hud();save();openPanel('smith');msg('Equipo reforzado +'+it.reinforce182);};
+function bestiary182(){const b=p.bestiary182||{};return '<h2>Bestiario</h2><p>Registro de criaturas desde esta actualización.</p><h3>Lobo Mágico de Nivel 5</h3><p>85 PV · Reaparición: 15–20 s · Derrotados: '+(b.wolf||0)+'</p><h3>Lobo Alfa de Nivel 7</h3><p>1800 PV · Reaparición: 5 min · Derrotados: '+(b.alpha||0)+'</p>';}
 
 
 const villagers72=[];
@@ -1108,7 +1111,7 @@ let mapView167={zoom:1,x:270,y:270};
 function drawMap71(){const c=document.getElementById('worldMap71');if(!c)return;const ctx=c.getContext('2d'),N=540,k=N/260,X=x=>(x+95)*k,Z=z=>(z+95)*k;
 if(!mapBase71){mapBase71=document.createElement('canvas');mapBase71.width=mapBase71.height=N;const b=mapBase71.getContext('2d');for(let j=0;j<N;j+=3)for(let i=0;i<N;i+=3){const x=i/k-95,z=j/k-95,h=landHeight(x,z),r=rockMask68(x,z),shade=Math.max(-20,Math.min(25,(landHeight(x-1,z-1)-h)*12));b.fillStyle=lakeDistance(x,z)<0?'#377d8c':`rgb(${Math.round(65+75*r+shade)},${Math.round(112-15*r+shade)},${Math.round(53+40*r+shade)})`;if(villageStone164(x,z)>.5)b.fillStyle='#a89b82';b.fillRect(i,j,3,3);}b.strokeStyle='#c9ac79';b.lineWidth=9;for(const [x,z,u,v] of [[24,-14,78,-14],...bearRoad178]){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}for(const t of forestSites){b.fillStyle=t===forestSites[0]?'#e98a36':'#d99ab9';b.beginPath();b.arc(X(t.x),Z(t.z),4,0,Math.PI*2);b.fill();}b.strokeStyle='#d5c7aa';b.lineWidth=4;for(const [x,z,u,v] of villageWalls71){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}}
 ctx.clearRect(0,0,N,N);ctx.save();ctx.translate(N/2,N/2);ctx.scale(mapView167.zoom,mapView167.zoom);ctx.translate(-mapView167.x,-mapView167.y);ctx.drawImage(mapBase71,0,0);function mark(x,z,color,label){ctx.fillStyle=color;ctx.beginPath();ctx.arc(X(x),Z(z),5/mapView167.zoom,0,Math.PI*2);ctx.fill();if(label){ctx.font='bold '+(12/mapView167.zoom)+'px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#15211b';ctx.lineWidth=3/mapView167.zoom;ctx.strokeText(label,X(x),Z(z)-9/mapView167.zoom);ctx.fillStyle='#fff4d7';ctx.fillText(label,X(x),Z(z)-9/mapView167.zoom);}}
-mark(-11,12,'#e8c184','Casa oriental');mark(-38,-12,'#e8c184','Molino');mark(-38,-12,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Forja');mark(132,-14,'#c7a2ef','Lobos');mark(42,142,'#c7a2ef','Osos');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:ENEMY_FORMATION.boss[0],boss?boss.position.z:-14,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.restore();ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
+mark(-11,12,'#e8c184','Casa oriental');mark(-38,-12,'#e8c184','Molino');mark(-38,-12,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Forja');mark(132,-14,'#c7a2ef','Lobos');if(BEARS_ENABLED182)mark(42,142,'#c7a2ef','Osos');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:ENEMY_FORMATION.boss[0],boss?boss.position.z:-14,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.restore();ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
 
 function clampMap167(){const half=270/mapView167.zoom;mapView167.x=THREE.MathUtils.clamp(mapView167.x,half,540-half);mapView167.y=THREE.MathUtils.clamp(mapView167.y,half,540-half);}
 function zoomMap167(f,x=270,y=270){const v=mapView167,old=v.zoom,next=THREE.MathUtils.clamp(old*f,1,5);v.x+=(x-270)*(1/old-1/next);v.y+=(y-270)*(1/old-1/next);v.zoom=next;clampMap167();drawMap71();const label=document.getElementById('mapZoom167');if(label)label.textContent=Math.round(next*100)+'%';}
@@ -1130,7 +1133,7 @@ function renderInventory162(){
 }
 window.inspectItem162=function(i){const it=p.inventory[i];if(!it)return;document.getElementById('invDetail162').innerHTML='<strong>'+inventoryEscape162(it.name)+'</strong> · Cantidad: '+it.qty+(it.rarity?' · '+inventoryEscape162(it.rarity):'')+(it.kind==='equipment'?'<br> Ataque +'+(it.attack||0)+' · Defensa +'+(it.defense||0)+' · PV +'+(it.hp||0)+' <button onclick="equipInventory162('+i+')">Equipar</button>':it.kind==='potion'?'<button onclick="useInventoryPotion165('+i+')">Usar</button>':'');};
 window.equipInventory162=i=>{const it=p.inventory[i];if(it)equipItem(it.name);};
-function openPanel(type){document.getElementById('menu167').hidden=true;document.getElementById('menuToggle167').setAttribute('aria-expanded','false');document.getElementById('modal').classList.toggle('map167',type==='map');let s='';ensureEquipment();if(type==='hero')s=`<h2>Héroe · Nivel ${p.lvl}</h2><p>PV ${Math.ceil(p.hp)}/${p.maxHp} · Maná ${Math.ceil(p.mp)}/${p.maxMp} · Energía ${Math.round(energy76)}/100 · EXP ${p.xp}/${p.next} · Ataque ${p.damage} · Defensa ${p.defense||0}</p><p>Puntos de mejora: ${p.skillPoints}</p><h3>Habilidades · Rango ${skillRank76()}</h3>${skills76.map(a=>`<p>${a.name} · ${a.cost} maná · ${a.cd}s</p>`).join('')}<h3>Equipamiento</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<button onclick="upgrade()">Mejorar ataque (+5)</button>`;if(type==='bag')s=renderInventory162();if(type==='smith')s=openSmith();if(type.startsWith('npc72:'))s=panel72(type.slice(6));if(type==='map')s=`<h2>Mapa del mundo</h2><div class="mapToolbar167"><button onclick="zoomMap167(0.8)">−</button><span id="mapZoom167">100%</span><button onclick="zoomMap167(1.25)">+</button><button onclick="centerMap167()">Mi posición</button><button onclick="resetMap167()">Vista general</button></div><canvas id="worldMap71" width="540" height="540"></canvas><p>Arrastra para explorar · Rueda o pellizco para ampliar</p><p>⚪ Tú · 🟠 Monstruos · 🟣 Jefe · 🟡 Edificios</p>`;document.getElementById('modalContent').innerHTML=s;document.getElementById('modal').style.display='flex';if(type==='map'){mapView167={zoom:1,x:270,y:270};setupMap167();}}
+function openPanel(type){document.getElementById('menu167').hidden=true;document.getElementById('menuToggle167').setAttribute('aria-expanded','false');document.getElementById('modal').classList.toggle('map167',type==='map');let s='';ensureEquipment();if(type==='hero')s=`<h2>Héroe · Nivel ${p.lvl}</h2><p>PV ${Math.ceil(p.hp)}/${p.maxHp} · Maná ${Math.ceil(p.mp)}/${p.maxMp} · Energía ${Math.round(energy76)}/100 · EXP ${p.xp}/${p.next} · Ataque ${p.damage} · Defensa ${p.defense||0}</p><p>Puntos de mejora: ${p.skillPoints}</p><h3>Habilidades · Rango ${skillRank76()}</h3>${skills76.map(a=>`<p>${a.name} · ${a.cost} maná · ${a.cd}s</p>`).join('')}<h3>Equipamiento</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<button onclick="upgrade()">Mejorar ataque (+5)</button>`;if(type==='bag')s=renderInventory162();if(type==='bestiary')s=bestiary182();if(type==='smith')s=openSmith();if(type.startsWith('npc72:'))s=panel72(type.slice(6));if(type==='map')s=`<h2>Mapa del mundo</h2><div class="mapToolbar167"><button onclick="zoomMap167(0.8)">−</button><span id="mapZoom167">100%</span><button onclick="zoomMap167(1.25)">+</button><button onclick="centerMap167()">Mi posición</button><button onclick="resetMap167()">Vista general</button></div><canvas id="worldMap71" width="540" height="540"></canvas><p>Arrastra para explorar · Rueda o pellizco para ampliar</p><p>⚪ Tú · 🟠 Monstruos · 🟣 Jefe · 🟡 Edificios</p>`;document.getElementById('modalContent').innerHTML=s;document.getElementById('modal').style.display='flex';if(type==='map'){mapView167={zoom:1,x:270,y:270};setupMap167();}}
 function closePanel(){document.getElementById('modal').style.display='none'}
 function upgrade(){if(p.skillPoints<=0){msg('No tienes puntos');return}p.skillPoints--;p.baseDamage=(p.baseDamage||p.damage)+5;recalcEquipment();openPanel('hero');save()}
 window.attack=attack;window.special=special;window.potion=potion;window.lockTarget=lockTarget;window.openPanel=openPanel;window.closePanel=closePanel;window.upgrade=upgrade;window.equipItem=equipItem;
@@ -1236,7 +1239,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
  }
  heroHealth.set(p.hp/p.maxHp);
  for(const m of mobs)if(m.userData.alive&&m.userData.healthBar)m.userData.healthBar.set(m.userData.hp/m.userData.max,target===m||m.position.distanceTo(player.position)<15||m.userData.hp<m.userData.max);
- for(const b of [boss,bearBoss])if(b?.userData.healthBar)b.userData.healthBar.set(b.userData.hp/b.userData.max,target===b||b.position.distanceTo(player.position)<28||b.userData.hp<b.userData.max);
+ for(const b of [boss,bearBoss])if(b?.userData.healthBar)b.userData.healthBar.set(b.userData.hp/b.userData.max,target===b||Math.hypot(b.position.x-player.position.x,b.position.z-player.position.z)<28||b.userData.hp<b.userData.max);
  attackCD=Math.max(0,attackCD-dt);specialCD=Math.max(0,specialCD-dt);
  updateCombatEffects(dt);
  for(const m of mobs)if(m.userData.alive&&(m.userData.type!=='bear'||m.userData.golemLoaded)){
@@ -1345,7 +1348,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
   document.getElementById('bosshp').style.width=Math.max(0,boss.userData.hp/boss.userData.max*100)+'%';
  }
  if(p.hp<=0){p.hp=p.maxHp;p.mp=p.maxMp;p.gold=Math.max(0,p.gold-15);player.position.set(12,0,13);msg('Has regresado a la aldea');hud()}
- for(const m of mobs)if(m.userData.alive)m.position.y=surfaceY(m.position.x,m.position.z);if(boss&&boss.userData.alive)boss.position.y=surfaceY(boss.position.x,boss.position.z);if(bearBoss)bearBoss.position.y=surfaceY(bearBoss.position.x,bearBoss.position.z);if(!bearBoss&&Date.now()>=bearBossRespawnAt)spawnBearBoss178();if(!boss&&kills>=7&&Date.now()>=bossRespawnAt){bossRespawnAt=0;spawnBoss();}
+ for(const m of mobs)if(m.userData.alive)m.position.y=surfaceY(m.position.x,m.position.z);if(boss&&boss.userData.alive)boss.position.y=surfaceY(boss.position.x,boss.position.z);if(bearBoss)bearBoss.position.y=surfaceY(bearBoss.position.x,bearBoss.position.z);if(BEARS_ENABLED182&&!bearBoss&&Date.now()>=bearBossRespawnAt)spawnBearBoss178();if(!boss&&Date.now()>=bossRespawnAt){bossRespawnAt=0;spawnBoss();}
  for(const m of mobs){const u=m.userData;if(u.alive||!u.respawnAt||Date.now()<u.respawnAt)continue;u.respawnAt=0;u.alive=true;u.hp=u.max;u.cool=0;u.attackWindup=0;u.golemState='';u.returning=false;u.aggro170=false;u.patrolAngle170=undefined;m.position.copy(u.home);m.position.y=surfaceY(m.position.x,m.position.z);m.rotation.y=u.type==='bear'?BEAR_FORMATION.facing:-Math.PI/2;scene.add(m);u.healthBar?.set(1);playGolemAction(m,'idle',true);u.golemMixer?.update(0);groundAlphaWolf(m);}
  if(target&&!target.userData.alive)target=null;
  const desired=new THREE.Vector3(player.position.x+Math.sin(camYaw)*camDistance*Math.cos(camPitch),player.position.y+1.8+camDistance*Math.sin(camPitch),player.position.z+Math.cos(camYaw)*camDistance*Math.cos(camPitch));
@@ -1355,7 +1358,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobileQuality?1.15:1.5))}
 window.addEventListener('resize',resize);
 try{const d=JSON.parse(localStorage.getItem('mirWorld3D'));if(d){Object.assign(p,d.p);kills=d.kills||0;questKills=d.questKills||0;bossRespawnAt=Number(d.bossRespawnAt)||0;bearBossRespawnAt=Number(d.bearBossRespawnAt)||0}}catch(e){} if(!Array.isArray(p.inventory))p.inventory=[];migratePotions165();ensureEquipment();clearLegacyLoot162();recalcEquipment();refreshEquipmentVisual();save();
-hud();load.textContent='Mundo preparado. ¡Adéntrate en el entorno!';document.getElementById('loading').style.display='none';
+document.getElementById('questText').textContent='Derrota 4 lobos mágicos ('+questKills+'/4)';hud();load.textContent='Mundo preparado. ¡Adéntrate en el entorno!';document.getElementById('loading').style.display='none';
 // Local multiplayer prototype: opt-in only when served by the loopback server.
 const localNet181={enabled:location.protocol==='http:'&&['localhost','127.0.0.1'].includes(location.hostname),token:null,busy:false,next:0,peers:new Map(),label:null};
 function netLabel181(text){if(!localNet181.label){const el=document.createElement('div');el.style.cssText='position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:15;background:#202830dd;color:#e4e9eb;padding:5px 12px;border-radius:12px;font:12px sans-serif;pointer-events:none';document.body.appendChild(el);localNet181.label=el;}localNet181.label.textContent=text;}
