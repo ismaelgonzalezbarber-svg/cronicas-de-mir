@@ -78,7 +78,7 @@ const textured=(color,tex,rough=.9,metal=0)=>new THREE.MeshStandardMaterial({col
 const mats={grass:[textured(0xffffff,grassTex),textured(0xffffff,grassTex),textured(0xffffff,grassTex),textured(0xffffff,grassTex)],dirt:textured(0xffffff,dirtTex),stone:textured(0xffffff,stoneTex),wood:textured(0xffffff,woodTex),roof:textured(0xffffff,roofTex),leaf:[textured(0xffffff,leafTex),textured(0xffffff,leafTex),textured(0xffffff,leafTex)],skin:mat(0xc58d65),dark:mat(0x202633),gold:mat(0xc3a05b,.45,.45),steel:mat(0xb8c3c7,.3,.7)};
 function lakeEdge(a){return 9+1.0*Math.sin(a*3)+.5*Math.cos(a*5)+.3*Math.sin(a*7);}
 function lakeDistance(x,z){const dx=x+38,dz=z+12;return Math.hypot(dx,dz)-lakeEdge(Math.atan2(dz,dx));}
-function landHeight(x,z){const d=lakeDistance(x,z);const r=Math.hypot(x,z);if(x>=-53&&x<=25&&z>=-38&&z<=24)return -2.8*THREE.MathUtils.clamp(-d/3,0,1);const edge=THREE.MathUtils.smoothstep(r,53,92);const a=Math.atan2(z,x);const ridge=18+10*Math.sin(a*5+.7)+5*Math.cos(a*9);const base=-2.8*THREE.MathUtils.clamp(-d/3,0,1)+edge*Math.max(3,ridge+3*Math.sin(x*.17)*Math.cos(z*.13))*THREE.MathUtils.smoothstep(d,5,18);const valley=THREE.MathUtils.smoothstep(x,32,55)*(1-THREE.MathUtils.smoothstep(x,145,170))*(1-THREE.MathUtils.smoothstep(Math.abs(z+14),28,48));return base*(1-valley);}
+function landHeight(x,z){const d=lakeDistance(x,z);const r=Math.hypot(x,z);if(x>=-53&&x<=25&&z>=-38&&z<=24)return -2.8*THREE.MathUtils.clamp(-d/3,0,1);const edge=THREE.MathUtils.smoothstep(r,53,92);const a=Math.atan2(z,x);const ridge=18+10*Math.sin(a*5+.7)+5*Math.cos(a*9);const base=-2.8*THREE.MathUtils.clamp(-d/3,0,1)+edge*Math.max(3,ridge+3*Math.sin(x*.17)*Math.cos(z*.13))*THREE.MathUtils.smoothstep(d,5,18);const valley=THREE.MathUtils.smoothstep(x,32,55)*(1-THREE.MathUtils.smoothstep(x,145,170))*(1-THREE.MathUtils.smoothstep(Math.abs(z+14),28,48));const bossFlat=THREE.MathUtils.smoothstep(x,105,125)*(1-THREE.MathUtils.smoothstep(Math.abs(z+14),55,85));return base*(1-Math.max(valley,bossFlat));}
 function surfaceY(x,z){return Math.max(0,landHeight(x,z));}
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(380,380,260,260),mats.grass[0]);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 const gp=ground.geometry.attributes.position;for(let i=0;i<gp.count;i++){const x=gp.getX(i),z=-gp.getY(i);gp.setZ(i,landHeight(x,z));}gp.needsUpdate=true;ground.geometry.computeVertexNormals();const terrainColors=[];for(let i=0;i<gp.count;i++){const x=gp.getX(i),z=-gp.getY(i),v=.79+.11*Math.sin(x*.13+Math.cos(z*.17))+.08*Math.sin(z*.29+x*.21);const c=new THREE.Color().setRGB(v,v*.98,v*.86);if(Math.abs(lakeDistance(x,z))<1.6)c.lerp(new THREE.Color(0x9b8664),.55);terrainColors.push(c.r,c.g,c.b);}ground.geometry.setAttribute('color',new THREE.Float32BufferAttribute(terrainColors,3));ground.material=ground.material.clone();ground.material.vertexColors=true;
@@ -444,14 +444,19 @@ function fitModelToHeight(model,targetHeight){
  model.updateMatrixWorld(true);
  return model;
 }
+function fitWolf(model,height){
+ const fit=new THREE.Group();fit.add(model);fit.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+ const scale=height/Math.max(size.y,.001);fit.scale.setScalar(scale);fit.position.set(-center.x*scale,-bounds.min.y*scale-.10,-center.z*scale);return fit;
+}
+function wolfClips(clips){const find=re=>clips.find(c=>re.test(c.name));return {idle:find(/idle|stand|rest|breath/i),walk:find(/walk|run|trot|locomotion/i),attack:find(/attack|bite|slash|pounce/i),damage:find(/hit|damage|hurt/i)};}
 function loadGolemAssets(){
  parseEmbeddedGLB(LOW_GOLEM_GLB_B64,gltf=>{
   lowGolemTemplate=gltf.scene;
   // Sustituye los gólems grises por el nuevo monstruo rigged con animaciones.
   for(const mob of mobs){
    const model=cloneRiggedModel(lowGolemTemplate);
-   fitModelToHeight(model,1.25);
-   const visual=new THREE.Group();visual.add(model);
+   const visual=new THREE.Group();visual.add(fitWolf(model,1.25));
    mob.add(visual);mob.userData.wolfVisual=visual;
    if(mob.userData.healthBar)mob.userData.healthBar.group.position.y=1.65;
    model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=false;}});
@@ -465,12 +470,9 @@ function loadGolemAssets(){
    mob.userData.golemState='';
    playGolemAction(mob,'idle',true);
   }
- },err=>{console.error('No se pudo cargar el lobo mágico',err);msg('No se pudo cargar el modelo de monstruos');});
- parseEmbeddedGLB(GIANT_GOLEM_GLB_B64,gltf=>{
-  giantGolemTemplate=gltf.scene;
-  giantGolemAnimations=gltf.animations||[];
-  if(boss&&boss.userData&&boss.userData.isGiantBoss)attachGiantBossModel(boss);
- },err=>{console.error('No se pudo cargar el gólem gigante',err);msg('No se pudo cargar el modelo del jefe');});
+  giantGolemTemplate=gltf.scene;giantGolemAnimations=gltf.animations||[];
+  if(boss?.userData.isGiantBoss)attachGiantBossModel(boss);
+ },err=>{console.error('No se pudo cargar el lobo mágico',err);msg('No se pudo cargar el modelo de lobos');});
 }
 function playGolemAction(mob,state,force=false){
  const actions=mob.userData.golemActions;
@@ -482,7 +484,7 @@ function playGolemAction(mob,state,force=false){
  const prev=actions[mob.userData.golemState];
  next.enabled=true;
  next.reset();
- next.setEffectiveTimeScale(1);
+ next.setEffectiveTimeScale(key==='attack'?Math.max(1,next.getClip().duration/.4):1);
  next.setEffectiveWeight(1);
  if(key==='attack'||key==='damage'||key==='death'||key==='death_2'){
   next.setLoop(THREE.LoopOnce,1);
@@ -498,27 +500,24 @@ function playGolemAction(mob,state,force=false){
 function attachGiantBossModel(group){
  if(!giantGolemTemplate||group.userData.giantModel)return;
  const model=cloneRiggedModel(giantGolemTemplate);
- fitModelToHeight(model,6.2); // el jefe de magma conserva su tamaño grande
+ const bossVisual=new THREE.Group();bossVisual.add(fitWolf(model,3.4));
  // Corrección de orientación del GLB: el frente quedaba invertido al combinarse con el giro de persecución del jefe.
  model.rotation.y=0; // El nuevo GLB ya tiene orientación frontal; no aplicar el giro del modelo antiguo.
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
- group.add(model);
- group.userData.giantModel=model;
+ group.add(bossVisual);
+ group.userData.giantModel=bossVisual;
  group.userData.giantBaseY=model.position.y;
  group.userData.giantAnimTime=0;
  group.userData.giantAttackPulse=0;
  group.userData.giantMixer=new THREE.AnimationMixer(model);
  group.userData.giantActions={};
- for(const clip of giantGolemAnimations){
-  const key=clip.name.toLowerCase();
-  group.userData.giantActions[key]=group.userData.giantMixer.clipAction(clip);
- }
+ for(const [key,clip] of Object.entries(wolfClips(giantGolemAnimations)))if(clip)group.userData.giantActions[key]=group.userData.giantMixer.clipAction(clip);
  const idle=group.userData.giantActions.idle;
  if(idle){idle.setLoop(THREE.LoopRepeat,Infinity);idle.play();}
 }
 
 function safeVillage(x,z){return x>-53&&x<24&&z>-38&&z<24;}
-let mobs=[];for(let i=0;i<15;i++){const type='wolf',obj=new THREE.Group();const centers=[[79,-23],[79,-5],[94,-23],[94,-5],[109,-14]],c=centers[Math.floor(i/3)],a=(i%3)*Math.PI*2/3;obj.position.set(c[0]+Math.cos(a)*2.8,0,c[1]+Math.sin(a)*2.8);obj.rotation.y=-Math.PI/2;obj.userData={type,hp:85,max:85,alive:true,cool:1+Math.random(),phase:i,golemLoaded:false};scene.add(obj);mobs.push(obj)}
+let mobs=[];for(let i=0;i<30;i++){const type='wolf',obj=new THREE.Group();const centers=[[79,-28],[79,2],[94,-28],[94,2],[110,-28],[110,2]],c=centers[Math.floor(i/5)],a=(i%5)*Math.PI*2/5;obj.position.set(c[0]+Math.cos(a)*3.4,0,c[1]+Math.sin(a)*3.4);obj.rotation.y=-Math.PI/2;obj.userData={type,hp:85,max:85,alive:true,cool:0,phase:i,golemLoaded:false};scene.add(obj);mobs.push(obj)}
 loadGolemAssets();
 let boss=null;
 function spawnBoss(){
@@ -528,9 +527,9 @@ function spawnBoss(){
  boss.userData={hp:1800,max:1800,cool:1.2,alive:true,isGiantBoss:true,giantAttackPulse:0,giantAnimTime:0};
  scene.add(boss);
  if(giantGolemTemplate)attachGiantBossModel(boss);
- boss.userData.healthBar=makeHealthBar(boss,7.0,2.35);
+ boss.userData.healthBar=makeHealthBar(boss,3.85,2.35);
  document.getElementById('bossbar').style.display='none';
- document.getElementById('bossname').textContent='GÓLEM GIGANTE DE MAGMA';
+ document.getElementById('bossname').textContent='ALFA DE LOS LOBOS MÁGICOS';
 }
 
  // Dragonkin plateado como protagonista jugable.
@@ -718,7 +717,7 @@ function makeHealthBar(parent,y,width=1.35){
   set(value){redraw(value);}
  };
 }
-const heroHealth=makeHealthBar(player,2.45,1.15);
+const heroHealth={group:new THREE.Group(),set(){}};
 for(const m of mobs)m.userData.healthBar=makeHealthBar(m,m.userData.type==='wolf'?1.65:m.userData.type==='spirit'?2.35:2.05,1.15);
 
 let move={x:0,y:0},stickActive=false,camYaw=0,camPitch=.22,camDistance=7.0,camDrag=false,lastX=0,lastY=0,lastTime=performance.now(),attackCD=0,specialCD=0;
@@ -773,7 +772,7 @@ async function syncModularClothes149(){
  const signature=JSON.stringify(gear);if(signature===modularGearSignature149)return;
  modularGearSignature149=signature;const token=++modularGearRevision149;
  try{const next=await window.MirModularAvatar.create(THREE,{...cfg,equipment:gear,armed:true});if(token!==modularGearRevision149){next.dispose();return;}
- const old=modularHero119;player.remove(old.root);player.add(next.root);modularHero119=next;old.dispose?.();
+ const old=modularHero119;player.remove(old.root);player.add(next.root);modularHero119=next;old.dispose?.();updateHeroPortrait(next.root);
  }catch(e){if(token===modularGearRevision149)modularGearSignature149='';console.warn('Modular clothing update',e);}
 }
 function refreshEquipmentVisual(){
@@ -1170,9 +1169,10 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
   if(m.userData.wolfVisual){
    const v=m.userData.wolfVisual,actions=m.userData.golemActions||{};
    const wind=m.userData.attackWindup||0;
-   v.position.y=chasing&&!actions.walk?.035*Math.abs(Math.sin(performance.now()*.012+m.userData.phase)):0;
-   v.position.z=wind>0&&!actions.attack?.22*Math.sin(Math.PI*(1-wind/.28)):0;
+   v.position.y=0;
+   v.position.z=wind>0&&!actions.attack?.22*Math.sin(Math.PI*(1-wind/.20)):0;
   }
+  if(d>=2.65){m.userData.cool=0;m.userData.attackWindup=0;}
   if(d<2.65){
    m.rotation.y=Math.atan2(player.position.x-m.position.x,player.position.z-m.position.z);
    m.userData.cool-=dt;
@@ -1180,7 +1180,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
     m.userData.cool=1.55;
     if(m.userData.golemMixer)playGolemAction(m,'attack',true);
     // Hit is applied at the end of a short wind-up, only if the hero remains in reach.
-    m.userData.attackWindup=.28;
+    m.userData.attackWindup=.20;
    }
   }
   if(m.userData.attackWindup>0){
@@ -1241,7 +1241,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
     boss.userData.giantAttackPulse=1.05;
     boss.userData.attackWindup=.48;
     boss.userData.giantAnimState='';
-    msg('¡El gólem prepara un golpe de magma!');
+    msg('¡El lobo alfa prepara su ataque!');
    }
   }
   if(boss.userData.attackWindup>0){
@@ -1267,11 +1267,28 @@ window.addEventListener('resize',resize);
 try{const d=JSON.parse(localStorage.getItem('mirWorld3D'));if(d){Object.assign(p,d.p);kills=d.kills||0;questKills=d.questKills||0}}catch(e){} if(!Array.isArray(p.inventory))p.inventory=[];ensureEquipment();recalcEquipment();refreshEquipmentVisual();
 hud();load.textContent='Mundo preparado. ¡Adéntrate en el entorno!';document.getElementById('loading').style.display='none';
 let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){update(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
+function updateHeroPortrait(root){
+ const img=document.getElementById('heroPortrait');if(!img||!root)return;
+ const previous=renderer.getRenderTarget(),target=new THREE.WebGLRenderTarget(192,192);
+ try{
+ const portraitScene=new THREE.Scene();portraitScene.background=new THREE.Color(0x202b32);
+ const model=cloneRiggedModel(root);model.position.set(0,0,0);model.rotation.set(0,0,0);portraitScene.add(model);portraitScene.updateMatrixWorld(true);
+ let head=null;model.traverse(o=>{if(o.isBone&&/^head$/i.test(o.name))head=o;});
+ const focus=head?head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,.09,0)):new THREE.Vector3(0,1.62,0);
+ const cam=new THREE.PerspectiveCamera(32,1,.01,10);cam.position.copy(focus).add(new THREE.Vector3(0,.04,.85));cam.lookAt(focus);
+ portraitScene.add(new THREE.HemisphereLight(0xffffff,0x75614d,1.6));const light=new THREE.DirectionalLight(0xffe1bd,1.8);light.position.set(2,3,4);portraitScene.add(light);
+ renderer.setRenderTarget(target);renderer.render(portraitScene,cam);
+ const pixels=new Uint8Array(192*192*4);renderer.readRenderTargetPixels(target,0,0,192,192,pixels);
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=192;const ctx=canvas.getContext('2d'),data=ctx.createImageData(192,192);
+ for(let y=0;y<192;y++)data.data.set(pixels.subarray((191-y)*768,(192-y)*768),y*768);
+ ctx.putImageData(data,0,0);img.src=canvas.toDataURL('image/png');
+ }catch(e){console.warn('Portrait',e);}finally{renderer.setRenderTarget(previous);target.dispose();}
+}
 async function enterModular119(config){
  try{
   modularHero119=await (config.sex?window.MirModularAvatar:window.MirWarrior).create(THREE,config.sex?{...config,equipment:p.equipment,armed:true}:config);
   for(const child of [...player.children])if(child!==heroHealth.group)player.remove(child);
-  player.add(modularHero119.root);player.userData.appearance119=config;
+  player.add(modularHero119.root);player.userData.appearance119=config;updateHeroPortrait(modularHero119.root);
   player.userData.dragonkinReady=true;heroHealth.group.position.y=2.03;
   refreshEquipmentVisual();const label=document.getElementById('className');if(label)label.textContent=config.name+' · '+(config.sex==='Male'?'Guerrero':'Guerrera');
   creatorOpen119=false;msg('Bienvenido, '+config.name);
