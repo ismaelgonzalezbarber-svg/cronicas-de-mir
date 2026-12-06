@@ -990,7 +990,7 @@ function makeVillager72(name,role,x,z,color,walking=false){
  function part(geo,mat,x,y,z,parent=g){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m;}
  part(npcGeo72.body,cloth,0,1.05,0);part(npcGeo72.belt,dark,0,.92,0);part(npcGeo72.head,skin,0,1.65,0);part(npcGeo72.hat,hat,0,1.88,0);
  const limbs=[];for(const sign of [-1,1]){for(const arm of [false,true]){const pivot=new THREE.Group();pivot.position.set(sign*(arm?.29:.13),arm?1.39:.72,0);g.add(pivot);part(npcGeo72.limb,arm?cloth:dark,0,-.22,0,pivot);limbs.push(pivot);}}
- const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#171d19';ctx.lineWidth=7;ctx.strokeText(name,256,40);ctx.fillStyle='#ffe2a0';ctx.fillText(name,256,40);ctx.font='25px sans-serif';ctx.strokeText(role,256,76);ctx.fillStyle='#ffffff';ctx.fillText(role,256,76);const tex=new THREE.CanvasTexture(c);const label=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:false}));label.renderOrder=10000;label.position.y=2.65;label.scale.set(3.5,.66,1);g.add(label);g.position.set(x,surfaceY(x,z),z);scene.add(g);const v={g,name,role,x,z,walking,limbs,t:0};villagers72.push(v);if(!walking)worldColliders.push({type:'circle',x,z,r:.35});return v;
+ const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#171d19';ctx.lineWidth=7;ctx.strokeText(name,256,40);ctx.fillStyle='#ffe2a0';ctx.fillText(name,256,40);ctx.font='25px sans-serif';ctx.strokeText(role,256,76);ctx.fillStyle='#ffffff';ctx.fillText(role,256,76);const tex=new THREE.CanvasTexture(c);const label=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:false}));label.renderOrder=10000;label.position.y=2.65;label.scale.set(3.5,.66,1);g.add(label);g.position.set(x,surfaceY(x,z),z);scene.add(g);const v={g,name,role,x,z,walking,limbs,t:0};villagers72.push(v);if(!walking){v.collider={type:'circle',x,z,r:.35};worldColliders.push(v.collider);}return v;
 }
 const npcModels73=["models/model-31.glb","models/model-32.glb","models/model-33.glb"];
 const mainNPC73=[makeVillager72('Liang','Equipamiento',-19,-26,0x405e83),makeVillager72('Mei','Alquimista',5,-8,0x477b64),makeVillager72('Shen','Misiones',14,-20,0x8c5340)];
@@ -1020,7 +1020,7 @@ function loadNPCShop97(i){
    model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=true;}});
    scene.add(root);root.updateMatrixWorld(true);
    const wb=new THREE.Box3().setFromObject(root),ws=wb.getSize(new THREE.Vector3()),wc=wb.getCenter(new THREE.Vector3());
-   worldColliders.push({type:'rect',x:wc.x,z:wc.z,hx:ws.x*.43,hz:ws.z*(i===0?.32:.43)});if(i!==2){const front=i===1?-1:1;v.x=wc.x+(i===0?1.8:0);v.z=wc.z+front*ws.z*(i===0?.53:.36)-(i===0?1.65:0);v.g.position.set(v.x,surfaceY(v.x,v.z),v.z);}
+   worldColliders.push({type:'rect',x:wc.x,z:wc.z,hx:ws.x*(i===1?.34:.43),hz:ws.z*(i===1?.30:i===0?.32:.43)});if(i!==2){const front=i===1?-1:1;v.x=wc.x+(i===0?1.8:0);v.z=wc.z+front*ws.z*(i===0?.53:.36)-(i===0?1.65:0);v.g.position.set(v.x,surfaceY(v.x,v.z),v.z);if(v.collider){v.collider.x=v.x;v.collider.z=v.z;}}
   }catch(e){console.warn('Establecimiento NPC',spec.url,e);}
   loadNPCShop97(i+1);
  },e=>{console.warn('Establecimiento NPC',spec.url,e);loadNPCShop97(i+1);});
