@@ -63,7 +63,11 @@ renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmic
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb7c0);scene.fog=new THREE.Fog(0x9bb7c0,65,195);
 const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,220);
 const hemi=new THREE.HemisphereLight(0xdcecff,0x40513a,1.18);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffe7c4,1.48);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=3.5;sun.shadow.bias=-0.00015;sun.shadow.normalBias=.025;sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe7c4,1.48);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=4.5;sun.shadow.bias=-0.00015;sun.shadow.normalBias=.025;sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);scene.add(sun.target);
+// Keep the same soft shadow coverage around the hero throughout the world.
+let shadowScan173=0;const shadowMaterials173=new WeakSet();
+function updateWorldShadows173(dt){if(mobileQuality)return;const step=110/2048,x=Math.round(player.position.x/step)*step,z=Math.round(player.position.z/step)*step;sun.target.position.set(x,0,z);sun.position.set(x-25,38,z+18);shadowScan173-=dt;if(shadowScan173>0)return;shadowScan173=.8;scene.traverse(o=>{if(!o.isMesh||!o.castShadow)return;for(const m of (Array.isArray(o.material)?o.material:[o.material])){if(!m||shadowMaterials173.has(m))continue;shadowMaterials173.add(m);if((m.transparent||m.alphaMap)&& (m.map||m.alphaMap)&&m.opacity>=.95&&m.alphaTest<.4){m.alphaTest=.45;m.needsUpdate=true;}}});}
+
 function makeSurfaceTexture(base,seed=1,scale=1){
  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
  x.fillStyle=base;x.fillRect(0,0,256,256);
@@ -126,7 +130,7 @@ function roadMaterial111(folder,stem,fallback,tint,normalStrength){
  const loader=new THREE.TextureLoader();
  const loadMap=(suffix,field,srgb)=>loader.load('textures/'+folder+'/'+stem+'_'+suffix+'_2k.jpg',tex=>{
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=Math.min(mobileQuality?4:8,renderer.capabilities.getMaxAnisotropy());
-  if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setHex(0xffffff);}
+  if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setHex(0xffffff);if(folder==='arena'){const canvas=document.createElement('canvas');canvas.width=tex.image.width;canvas.height=tex.image.height;const ctx=canvas.getContext('2d');ctx.filter='brightness(1.32) contrast(0.86) saturate(0.72)';ctx.drawImage(tex.image,0,0);tex.image=canvas;tex.needsUpdate=true;}}
   material[field]=tex;material.needsUpdate=true;
  },undefined,()=>console.warn('Road texture unavailable:',folder,suffix));
  loadMap('diff','map',true);loadMap('nor_gl','normalMap',false);loadMap('rough','roughnessMap',false);
@@ -137,7 +141,7 @@ function roadMaterial111(folder,stem,fallback,tint,normalStrength){
  };
  return material;
 }
-const dirtRoad111=roadMaterial111('arena','stony_dirt_path',dirtTex,0xbba180,.65);
+const dirtRoad111=roadMaterial111('arena','stony_dirt_path',dirtTex,0xc9b28e,.42);
 const stoneRoad111=roadMaterial111('piedra','grassy_cobblestone',stoneTex,0xffffff,.85);
 const roadSegments111=[...villageRoads98.slice(0,4).map(r=>[...r,true]),[0,-14,24,-14,true],[24,-14,78,-14,false]];
 function roadDistance111(x,z,r){
@@ -177,13 +181,13 @@ for(const [x,z,u,v,stone] of roadSegments111){
  for(let j=0;j<p.count;j++){
   const wx=cx+p.getX(j),wz=cz-p.getY(j);
   p.setZ(j,landHeight(wx,wz));
-  uv.setXY(j,wx/(stone?2.8:3.5),-wz/(stone?2.8:3.5));
+  uv.setXY(j,wx/(stone?2.8:2.8),-wz/(stone?2.8:3.5));
   const dist=Math.min(...roadSegments111.map(r=>roadDistance111(wx,wz,r)));
   const noise=.10*Math.sin(wx*3.1+wz*2.7)*Math.sin(wx*1.7-wz*4.1);
   const fade=stone?1:1-THREE.MathUtils.smoothstep(wx+noise*8,60,78);edges.push(THREE.MathUtils.clamp((half-dist+noise)/.85,0,1)*fade);
  }
  geo.setAttribute('roadEdge111',new THREE.Float32BufferAttribute(edges,1));geo.computeVertexNormals();
- const road=new THREE.Mesh(geo,stone?stoneRoad111:dirtRoad111);road.rotation.x=-Math.PI/2;road.position.set(cx,.045,cz);road.receiveShadow=true;road.renderOrder=stone?3:2;scene.add(road);
+ const road=new THREE.Mesh(geo,stone?stoneRoad111:dirtRoad111);road.rotation.x=-Math.PI/2;road.position.set(cx,.045,cz);road.receiveShadow=true;road.renderOrder=-5;scene.add(road);
 }
 // Lake and shore.
 const worldColliders=[]; // Registro de obstáculos antes de crear el escenario
@@ -462,10 +466,10 @@ function loadGolemAssets(){
   // Sustituye los gólems grises por el nuevo monstruo rigged con animaciones.
   for(const mob of mobs){
    const model=cloneRiggedModel(lowGolemTemplate);
-   const visual=new THREE.Group();visual.add(fitWolf(model,1.375));
+   const visual=new THREE.Group();visual.add(fitWolf(model,1.65));
    mob.add(visual);mob.userData.wolfVisual=visual;
-   if(mob.userData.healthBar)mob.userData.healthBar.group.position.y=1.78;
-   model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=false;}});
+   if(mob.userData.healthBar)mob.userData.healthBar.group.position.y=2.055;
+   model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=!mobileQuality;}});
    mob.userData.golemLoaded=true;
    mob.userData.golemMixer=new THREE.AnimationMixer(model);
    mob.userData.golemActions={};
@@ -518,7 +522,7 @@ function groundAlphaWolf(group){
 function attachGiantBossModel(group){
  if(!giantGolemTemplate||group.userData.giantModel)return;
  const model=cloneRiggedModel(giantGolemTemplate);
- const bossVisual=new THREE.Group();bossVisual.add(fitWolf(model,4.896));
+ const bossVisual=new THREE.Group();bossVisual.add(fitWolf(model,6.8544));
  // Corrección de orientación del GLB: el frente quedaba invertido al combinarse con el giro de persecución del jefe.
  // Preserve the GLB authored root transform; normal wolves use the same orientation.
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
@@ -562,7 +566,7 @@ function spawnBoss(){
  boss.userData={hp:1800,max:1800,cool:1.2,alive:true,isGiantBoss:true,home:boss.position.clone(),returning:false,giantAttackPulse:0,giantAnimTime:0};
  scene.add(boss);
  if(giantGolemTemplate)attachGiantBossModel(boss);
- boss.userData.healthBar=makeHealthBar(boss,5.37,3.24);
+ boss.userData.healthBar=makeHealthBar(boss,7.33,3.24);
  document.getElementById('bossbar').style.display='none';
  document.getElementById('bossname').textContent='ALFA DE LOS LOBOS MÁGICOS';
 }
@@ -711,49 +715,22 @@ let dragonkin=null,dragonkinMixer=null,dragonkinActions={},dragonkinCurrent='';
 
 let chosen='warrior',p={hp:125,maxHp:125,mp:45,maxMp:45,lvl:1,xp:0,next:100,gold:0,pots:3,damage:23,skillPoints:0},kills=0,questKills=0,target=null;
 function makeHealthBar(parent,y,width=1.35){
- const group=new THREE.Group();
- group.position.set(0,y,0);
- parent.add(group);
- const canvas=document.createElement('canvas');
- canvas.width=256;
- canvas.height=32;
- const ctx=canvas.getContext('2d');
- const texture=new THREE.CanvasTexture(canvas);
- texture.encoding=THREE.sRGBEncoding;
- texture.minFilter=THREE.LinearFilter;
- texture.magFilter=THREE.LinearFilter;
- const material=new THREE.SpriteMaterial({
-  map:texture,transparent:true,depthTest:false,depthWrite:false,
-  toneMapped:false,color:0xffffff,opacity:1
- });
- const sprite=new THREE.Sprite(material);
- sprite.scale.set(width,.18,1);
- sprite.renderOrder=30;
- group.add(sprite);
- function redraw(value){
-  const v=THREE.MathUtils.clamp(value,0,1);
-  ctx.clearRect(0,0,256,32);
-  // Fondo oscuro y borde fino, siempre detrás del relleno en la misma textura.
-  ctx.fillStyle='#111820';
-  ctx.fillRect(0,0,256,32);
-  ctx.strokeStyle='#d5c7a0';
-  ctx.lineWidth=2;
-  ctx.strokeRect(1,1,254,30);
-  const innerW=250,innerH=24;
-  if(v>0){
-   ctx.fillStyle='#ff1010';
-   ctx.fillRect(3,4,innerW*v,innerH);
-  }
-  texture.needsUpdate=true;
- }
- redraw(1);
- return {
-  group,sprite,texture,canvas,width,
-  set(value){redraw(value);}
- };
+ const group=new THREE.Group();group.position.set(0,y,0);parent.add(group);
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=112;
+ const ctx=canvas.getContext('2d'),texture=new THREE.CanvasTexture(canvas);
+ texture.encoding=THREE.sRGBEncoding;texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:true,depthWrite:false,toneMapped:false}));
+ const labelWidth=parent.userData.isGiantBoss?3.7:2.25;sprite.scale.set(labelWidth,labelWidth*112/512,1);sprite.renderOrder=30;group.add(sprite);
+ const name=parent.userData.isGiantBoss?'Lobo Alfa de Nivel 7':'Lobo Mágico de Nivel 5';
+ let previous='';
+ function redraw(value,show=false){group.visible=show;if(!show)return;const max=parent.userData.max||1,hp=Math.max(0,Math.ceil(value*max)),key=hp+'/'+max+'/'+show;if(key===previous)return;previous=key;
+ ctx.clearRect(0,0,512,112);ctx.textAlign='center';ctx.font='bold 33px sans-serif';ctx.lineWidth=6;ctx.strokeStyle='#151515';ctx.strokeText(name,256,40);ctx.fillStyle='#fff';ctx.fillText(name,256,40);
+ if(show){ctx.fillStyle='#17191c';ctx.fillRect(95,55,322,35);ctx.fillStyle='#b52b32';ctx.fillRect(98,58,316*THREE.MathUtils.clamp(value,0,1),29);ctx.strokeStyle='#b8b5af';ctx.lineWidth=2;ctx.strokeRect(95,55,322,35);ctx.font='bold 26px sans-serif';ctx.lineWidth=4;ctx.strokeStyle='#171717';ctx.strokeText(hp+'/'+max,256,81);ctx.fillStyle='#fff';ctx.fillText(hp+'/'+max,256,81);}
+ texture.needsUpdate=true;}
+ redraw(1);return {group,sprite,texture,canvas,width,set: redraw};
 }
 const heroHealth={group:new THREE.Group(),set(){}};
-for(const m of mobs)m.userData.healthBar=makeHealthBar(m,m.userData.type==='wolf'?1.78:m.userData.type==='spirit'?2.35:2.05,1.15);
+for(const m of mobs)m.userData.healthBar=makeHealthBar(m,m.userData.type==='wolf'?2.055:m.userData.type==='spirit'?2.35:2.05,1.15);
 
 let move={x:0,y:0},stickActive=false,camYaw=0,camPitch=.22,camDistance=7.0,camDrag=false,lastX=0,lastY=0,lastTime=performance.now(),attackCD=0,specialCD=0;
 
@@ -765,7 +742,7 @@ function interactSmith(){
 window.interactSmith=interactSmith;
 
 function msg(t){const e=document.getElementById('message');e.textContent=t;e.style.opacity=1;clearTimeout(msg.timer);msg.timer=setTimeout(()=>e.style.opacity=0,1500)}
-function hud(){for(const [id,v] of [['hp',p.hp/p.maxHp*100],['mp',p.mp/p.maxMp*100],['xp',p.xp/p.next*100]])document.getElementById(id).style.width=Math.max(0,v)+'%';document.getElementById('hpText').textContent=`PV ${Math.ceil(p.hp)} / ${p.maxHp}`;document.getElementById('mpText').textContent=`Energía ${Math.ceil(p.mp)} / ${p.maxMp}`;document.getElementById('xpText').textContent=`EXP ${p.xp} / ${p.next}`;document.getElementById('level').textContent='Nv. '+p.lvl;document.getElementById('gold').textContent=p.gold;document.getElementById('pots').textContent=(p.inventory||[]).filter(i=>i.kind==='potion').reduce((n,i)=>n+i.qty,0);refreshBelt165();document.getElementById('power').textContent=p.damage}
+function hud(){for(const [id,now,max] of [['hp',p.hp,p.maxHp],['mp',p.mp,p.maxMp],['energy76',energy76,100],['xp',p.xp,p.next]]){const el=document.getElementById(id+'Value174');if(el)el.textContent=Math.ceil(Math.max(0,now))+'/'+max;}for(const [id,v] of [['hp',p.hp/p.maxHp*100],['mp',p.mp/p.maxMp*100],['xp',p.xp/p.next*100]])document.getElementById(id).style.width=Math.max(0,v)+'%';document.getElementById('hpText').textContent=`PV ${Math.ceil(p.hp)} / ${p.maxHp}`;document.getElementById('mpText').textContent=`Energía ${Math.ceil(p.mp)} / ${p.maxMp}`;document.getElementById('xpText').textContent=`EXP ${p.xp} / ${p.next}`;document.getElementById('level').textContent='Nv. '+p.lvl;document.getElementById('gold').textContent=p.gold;document.getElementById('pots').textContent=(p.inventory||[]).filter(i=>i.kind==='potion').reduce((n,i)=>n+i.qty,0);refreshBelt165();document.getElementById('power').textContent=p.damage}
 function save(){try{localStorage.setItem('mirWorld3D',JSON.stringify({p,kills,questKills,bossRespawnAt}))}catch(e){}}
 function gainXP(n){p.xp+=n;while(p.xp>=p.next){p.xp-=p.next;p.lvl++;p.maxHp+=12;p.maxMp+=7;p.hp=p.maxHp;p.mp=p.maxMp;p.baseDamage=(p.baseDamage||p.damage)+3;recalcEquipment();msg('¡Nivel '+p.lvl+'!')}}
 function nearest(range=3.6){let best=null,d0=range;for(const m of mobs)if(m.userData.alive){const d=player.position.distanceTo(m.position);if(d<d0){best=m;d0=d}}if(boss&&boss.userData.alive){const d=player.position.distanceTo(boss.position);if(d<d0){best=boss;d0=d}}return best}
@@ -1054,7 +1031,7 @@ function shenVisibleBounds74(root){
  });
  return bounds.isEmpty()?new THREE.Box3().setFromObject(root):bounds;
 }
-function loadNPC73(i){if(i>=mainNPC73.length)return;const v=mainNPC73[i];parseEmbeddedGLB(npcModels73[i],gl=>{try{const model=gl.scene;model.updateMatrixWorld(true);const b=i===2?shenVisibleBounds74(model):new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(!Number.isFinite(sz.y)||sz.y<=0)throw Error('NPC bounds');const f=(i===2?1.72:1.85)/sz.y;const holder=new THREE.Group();holder.add(model);holder.scale.setScalar(f);holder.position.set(-c.x*f,-b.min.y*f,-c.z*f);model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=i===2;}});for(const child of [...v.g.children])if(!child.isSprite)v.g.remove(child);v.g.add(holder);v.g.rotation.y=i===1?Math.PI:i===2?3*Math.PI/2:0;if(i===2){v.g.position.y=surfaceY(v.x,v.z);for(const child of v.g.children)if(child.isSprite)child.position.y=2.04;}}catch(e){console.warn('NPC fallback',e);}loadNPC73(i+1);},e=>{console.warn('NPC fallback',e);loadNPC73(i+1);});}loadNPC73(0);
+function loadNPC73(i){if(i>=mainNPC73.length)return;const v=mainNPC73[i];parseEmbeddedGLB(npcModels73[i],gl=>{try{const model=gl.scene;model.updateMatrixWorld(true);const b=i===2?shenVisibleBounds74(model):new THREE.Box3().setFromObject(model),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(!Number.isFinite(sz.y)||sz.y<=0)throw Error('NPC bounds');const f=(i===2?1.72:1.85)/sz.y;const holder=new THREE.Group();holder.add(model);holder.scale.setScalar(f);holder.position.set(-c.x*f,-b.min.y*f,-c.z*f);model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=!mobileQuality;}});for(const child of [...v.g.children])if(!child.isSprite)v.g.remove(child);v.g.add(holder);v.g.rotation.y=i===1?Math.PI:i===2?3*Math.PI/2:0;if(i===2){v.g.position.y=surfaceY(v.x,v.z);for(const child of v.g.children)if(child.isSprite)child.position.y=2.04;}}catch(e){console.warn('NPC fallback',e);}loadNPC73(i+1);},e=>{console.warn('NPC fallback',e);loadNPC73(i+1);});}loadNPC73(0);
 
 const stock72=[{name:'Espada de la aldea',icon:'⚔️',slot:'weapon',attack:8,price:100},{name:'Casco de viajero',icon:'🪖',slot:'helmet',defense:2,hp:10,price:65},{name:'Túnica reforzada',icon:'🛡️',slot:'chest',defense:4,hp:20,price:120},{name:'Botas de viajero',icon:'🥾',slot:'boots',defense:2,hp:8,price:55}];
 let near72=null;
@@ -1200,8 +1177,8 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
   }else{anim.arms[1].rotation.z=0;anim.sword.rotation.x=0;}
  }
  heroHealth.set(p.hp/p.maxHp);
- for(const m of mobs)if(m.userData.alive&&m.userData.healthBar)m.userData.healthBar.set(m.userData.hp/m.userData.max);
- if(boss?.userData.healthBar)boss.userData.healthBar.set(boss.userData.hp/boss.userData.max);
+ for(const m of mobs)if(m.userData.alive&&m.userData.healthBar)m.userData.healthBar.set(m.userData.hp/m.userData.max,target===m||m.position.distanceTo(player.position)<15||m.userData.hp<m.userData.max);
+ if(boss?.userData.healthBar)boss.userData.healthBar.set(boss.userData.hp/boss.userData.max,target===boss||boss.position.distanceTo(player.position)<28||boss.userData.hp<boss.userData.max);
  attackCD=Math.max(0,attackCD-dt);specialCD=Math.max(0,specialCD-dt);
  updateCombatEffects(dt);
  for(const m of mobs)if(m.userData.alive){
@@ -1248,7 +1225,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
   if(d>=28&&!boss.userData.returning&&Math.hypot(boss.position.x-boss.userData.home.x,boss.position.z-boss.userData.home.z)>.08){boss.userData.returning=true;boss.userData.giantActions?.attack?.stop();boss.userData.giantAnimState='';}
   const returning=boss.userData.returning;if(returning){d=Infinity;}
   if(!Number.isFinite(d))boss.userData.attackWindup=0;
-  document.getElementById('bossbar').style.display=d<24?'block':'none';
+  document.getElementById('bossbar').style.display='none';
   boss.userData.giantMoving=returning?returnEnemyHome(boss,dt,2.8):(d<28&&d>3.35);
   if(d<28){
    const v=new THREE.Vector3().subVectors(player.position,boss.position);
@@ -1321,7 +1298,7 @@ function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMa
 window.addEventListener('resize',resize);
 try{const d=JSON.parse(localStorage.getItem('mirWorld3D'));if(d){Object.assign(p,d.p);kills=d.kills||0;questKills=d.questKills||0;bossRespawnAt=Number(d.bossRespawnAt)||0}}catch(e){} if(!Array.isArray(p.inventory))p.inventory=[];migratePotions165();ensureEquipment();clearLegacyLoot162();recalcEquipment();refreshEquipmentVisual();save();
 hud();load.textContent='Mundo preparado. ¡Adéntrate en el entorno!';document.getElementById('loading').style.display='none';
-let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){vegetationWind162.value=t*.001;update(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
+let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){vegetationWind162.value=t*.001;update(dt);updateWorldShadows173(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
 function updateHeroPortrait(root){
  const img=document.getElementById('heroPortrait');if(!img||!root)return;
  const previous=renderer.getRenderTarget(),target=new THREE.WebGLRenderTarget(192,192);
@@ -1383,7 +1360,10 @@ function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  for(const [mat,geos] of buckets){const count=geos.reduce((n,g)=>n+g.attributes.position.count,0);const pos=new Float32Array(count*3),nor=new Float32Array(count*3),uv=new Float32Array(count*2);let off=0;
  for(const geo of geos){const a=geo.attributes.position,b=geo.attributes.normal,c=geo.attributes.uv;for(let i=0;i<a.count;i++){const j=off+i;pos.set([(a.getX(i)-center.x)/size.y,(a.getY(i)-bounds.min.y)/size.y,(a.getZ(i)-center.z)/size.y],j*3);nor.set([b.getX(i),b.getY(i),b.getZ(i)],j*3);if(c)uv.set([c.getX(i),c.getY(i)],j*2);}off+=a.count;geo.dispose();}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.computeBoundingSphere();
- const mesh=new THREE.InstancedMesh(geo,windMaterial162(mat,.022),sites.length);const dummy=new THREE.Object3D();sites.forEach((v,i)=>{dummy.position.set(v.x,surfaceY(v.x,v.z)-(kind===0?1.7:.2),v.z);dummy.rotation.y=i*2.399;dummy.scale.setScalar(v.s*(kind===0?7.2:10.0));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=!mobileQuality;mesh.receiveShadow=!mobileQuality;group.add(mesh);
+ const foliageMat=windMaterial162(mat,.022);const mesh=new THREE.InstancedMesh(geo,foliageMat,sites.length);
+ // Alpha-masked leaf cards must cast leaf silhouettes, never solid rectangular cards.
+ if(mat.alphaTest>0||mat.transparent||mat.alphaMap){const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:mat.map,alphaMap:mat.alphaMap,alphaTest:Math.max(mat.alphaTest||0,.45),side:THREE.DoubleSide});mesh.customDepthMaterial=windMaterial162(depth,.022);}
+ const dummy=new THREE.Object3D();sites.forEach((v,i)=>{dummy.position.set(v.x,surfaceY(v.x,v.z)-(kind===0?1.7:.2),v.z);dummy.rotation.y=i*2.399;dummy.scale.setScalar(v.s*(kind===0?7.2:10.0));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=!mobileQuality;mesh.receiveShadow=!mobileQuality;group.add(mesh);
  }if(!group.children.length)throw Error('Árbol sin mallas');scene.add(group);sites.forEach(v=>scene.remove(v.g));
  }catch(e){console.warn('Bosque: se mantienen árboles provisionales',e);}
  },e=>console.warn('No se pudo cargar árbol',e));}
@@ -1434,7 +1414,7 @@ installForest("models/model-35.glb",1);
      const geo=o.geometry.clone();geo.applyMatrix4(o.matrixWorld);geo.translate(-c.x,-b.min.y,-c.z);geo.scale(1/sz.y,1/sz.y,1/sz.y);
      const mesh=new THREE.InstancedMesh(geo,Array.isArray(o.material)?o.material.map(m=>windMaterial162(m,.085)):windMaterial162(o.material,.085),points.length),d=new THREE.Object3D();
      points.forEach((p,i)=>{d.position.set(p.x,surfaceY(p.x,p.z)-.04,p.z);d.rotation.y=p.angle;d.scale.setScalar(p.scale*(p.bush?.95:.48));d.updateMatrix();mesh.setMatrixAt(i,d.matrix);});
-     mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=!mobileQuality;scene.add(mesh);
+     mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=!mobileQuality;mesh.receiveShadow=!mobileQuality;if(!Array.isArray(o.material)){const mat=o.material;if(mat.transparent||mat.alphaTest>0||mat.alphaMap){mesh.customDepthMaterial=windMaterial162(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:mat.map,alphaMap:mat.alphaMap,alphaTest:Math.max(mat.alphaTest||0,.45),side:THREE.DoubleSide}),.085);}}scene.add(mesh);
     });
    }
   },e=>console.warn('Vegetación opcional no disponible',e));
@@ -1445,17 +1425,17 @@ installForest("models/model-35.glb",1);
  const material=ground.material,loader=new THREE.TextureLoader();
  const repeat=95; // approximately four world units per tile
  function loadGrass(suffix,field,srgb){
-  loader.load('textures/cesped/forest_leaves_02_'+suffix+'_2k.jpg',tex=>{
+  loader.load('textures/cesped/grass_ground_'+suffix+'_2k.jpg',tex=>{
    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
    tex.repeat.set(repeat,repeat);
    tex.anisotropy=Math.min(mobileQuality?4:8,renderer.capabilities.getMaxAnisotropy());
-   if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setHex(0xffffff);}
+   if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setHex(0xe1f0ce);}
    material[field]=tex;material.needsUpdate=true;
-  },undefined,()=>console.warn('Forest Leaves texture unavailable:',suffix));
+  },undefined,()=>console.warn('Grass Ground texture unavailable:',suffix));
  }
  material.bumpMap=null;material.roughness=1;
  material.normalScale.set(mobileQuality?.4:.65,mobileQuality?.4:.65);
- loadGrass('diffuse','map',true);
+ loadGrass('diff','map',true);
  loadGrass('nor_gl','normalMap',false);
  loadGrass('rough','roughnessMap',false);
  }
