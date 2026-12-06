@@ -819,34 +819,14 @@ function refreshEquipmentVisual(){
  }
  if(visual.children.length){player.add(visual);player.userData.gearVisual=visual;}
 }
-function rollEquipmentDrop(){
- if(Math.random()>.16)return null;
- const item=EQUIPMENT_CATALOG[Math.floor(Math.random()*EQUIPMENT_CATALOG.length)];
- const drop={...item,kind:'equipment',qty:1};addLoot(drop);return drop;
-}
-const LOOT_TABLE=[
- {name:'Fragmento de magma',icon:'🔥',rarity:'Común',chance:.34},
- {name:'Piedra antigua',icon:'🪨',rarity:'Común',chance:.30},
- {name:'Esencia sombría',icon:'🟣',rarity:'Poco común',chance:.20},
- {name:'Cristal ardiente',icon:'💎',rarity:'Raro',chance:.11},
- {name:'Núcleo de gólem',icon:'🌋',rarity:'Épico',chance:.05}
-];
+// Combat rewards are deliberately empty until the new loot tables are designed.
+const LEGACY_LOOT_NAMES=new Set([...EQUIPMENT_CATALOG.map(i=>i.name),'Fragmento de magma','Piedra antigua','Esencia sombría','Cristal ardiente','Núcleo de gólem','Núcleo de magma']);
+function clearLegacyLoot162(){if(p.lootRevision>=162)return;ensureEquipment();p.inventory=(p.inventory||[]).filter(i=>!LEGACY_LOOT_NAMES.has(i.name));for(const [slot] of EQUIP_SLOTS)if(LEGACY_LOOT_NAMES.has(p.equipment[slot]?.name))delete p.equipment[slot];p.lootRevision=162;}
 function addLoot(item){
  if(!p.inventory)p.inventory=[];
  const found=p.inventory.find(x=>x.name===item.name);
  if(found)found.qty++;
  else p.inventory.push({...item,qty:1});
-}
-function rollLoot(isBoss){
- if(isBoss){
-  const item={name:'Núcleo de magma',icon:'🔥',rarity:'Épico'};
-  addLoot(item);return item;
- }
- if(Math.random()>.62)return null;
- let r=Math.random(),sum=0;
- const item=LOOT_TABLE.find(x=>(sum+=x.chance)>=r)||LOOT_TABLE[0];
- const drop={name:item.name,icon:item.icon,rarity:item.rarity};
- addLoot(drop);return drop;
 }
 function defeat(m){
  const wasBoss=m===boss;
@@ -857,15 +837,11 @@ function defeat(m){
  kills++;questKills++;
  const goldReward=wasBoss?250:12,xpReward=wasBoss?250:42;
  p.gold+=goldReward;gainXP(xpReward);
- let loot=rollLoot(wasBoss);
- const gear=wasBoss?{...EQUIPMENT_CATALOG[2],kind:'equipment',qty:1}:rollEquipmentDrop();
- if(gear)loot=gear;
  floatingCombatText(m.position,'+'+goldReward+' 🪙','#ffd45c');
- if(loot)msg('Botín: '+loot.icon+' '+loot.name+' · +'+xpReward+' EXP · +'+goldReward+' oro');
- else msg('+'+xpReward+' EXP · +'+goldReward+' oro');
+ msg('+'+xpReward+' EXP · +'+goldReward+' oro');
  if(questKills>=4){questKills=0;p.gold+=60;msg('Encargo cumplido: +60 monedas')}
  document.getElementById('questText').textContent=`Derrota 4 criaturas sombrías (${questKills}/4)`;
- if(wasBoss){bossRespawnAt=Date.now()+300000;m.userData.giantMixer?.stopAllAction();m.userData.healthBar?.texture.dispose();m.userData.healthBar?.sprite.material.dispose();boss=null;document.getElementById('bossbar').style.display='none';p.damage+=12;msg('¡Jefe derrotado! Núcleo de magma obtenido')}
+ if(wasBoss){bossRespawnAt=Date.now()+300000;m.userData.giantMixer?.stopAllAction();m.userData.healthBar?.texture.dispose();m.userData.healthBar?.sprite.material.dispose();boss=null;document.getElementById('bossbar').style.display='none';msg('¡Jefe derrotado!')}
  save();hud()
 }
 
@@ -974,12 +950,7 @@ function smithItemCard(item,kind,index){
  const action=level>=5?'MÁXIMO +5':`<button style="width:100%;min-height:40px;margin-top:6px" ${can?'':'disabled'} onclick="smithUpgrade('${kind}',${index})">MEJORAR A +${level+1} · 🪙 ${cost.gold}</button>`;
  return `<div class="panel" style="margin:7px 0;padding:9px"><b>${item.icon||'⚔️'} ${item.name} <span style="color:#eac77f">+${level}</span></b><p>${stats}</p><p style="font-size:10px">Coste: ${materials}</p>${action}</div>`;
 }
-function openSmith(){
- const equipped=EQUIP_SLOTS.map(([slot,label],i)=>p.equipment[slot]?smithItemCard(p.equipment[slot],'equipped',i):`<p>${label}: sin equipar</p>`).join('');
- const bag=(p.inventory||[]).map((it,i)=>it.kind==='equipment'?smithItemCard(it,'inventory',i):'').join('');
- const mats=SMITH_MATERIALS.map(m=>`<span>${m.icon} ${m.name}: <b>${inventoryQty(m.name)}</b></span>`).join('<br>');
- return `<h2>⚒️ Herrería de la Aldea</h2><p>Refuerza tus armas y armaduras hasta +5. Cada mejora consume oro y materiales; las mejoras aumentan sus atributos de forma permanente.</p><p><b>Oro disponible:</b> 🪙 ${p.gold}</p><h3>Materiales</h3><p>${mats}</p><h3>Equipo equipado</h3>${equipped}<h3>Equipo en la bolsa</h3>${bag||'<p>No tienes piezas de equipo sin equipar.</p>'}<p style="font-size:10px;color:#cdbb98">Costes por nivel: 45 × el nivel objetivo en oro, fragmentos de magma y piedras antiguas. Armas: +3 ataque por nivel. Armaduras: +2 defensa y +8 PV por nivel.</p>`;
-}
+function openSmith(){return '<h2>Herrería de la Aldea</h2><p>El nuevo sistema de materiales y mejoras está pendiente de definir.</p><p>Oro disponible: '+p.gold+'</p>';}
 
 
 const villagers72=[];
@@ -1061,7 +1032,21 @@ if(!mapBase71){mapBase71=document.createElement('canvas');mapBase71.width=mapBas
 ctx.drawImage(mapBase71,0,0);function mark(x,z,color,label){ctx.fillStyle=color;ctx.beginPath();ctx.arc(X(x),Z(z),5,0,Math.PI*2);ctx.fill();if(label){ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#15211b';ctx.lineWidth=3;ctx.strokeText(label,X(x),Z(z)-9);ctx.fillStyle='#fff4d7';ctx.fillText(label,X(x),Z(z)-9);}}
 mark(-11,12,'#e8c184','Casa oriental');mark(-38,-12,'#e8c184','Molino');mark(-38,-12,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Herrería');mark(132,-14,'#c7a2ef','Zona del jefe');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:ENEMY_FORMATION.boss[0],boss?boss.position.z:-14,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
 
-function openPanel(type){let s='';ensureEquipment();if(type==='hero')s=`<h2>Héroe · Nivel ${p.lvl}</h2><p>PV ${Math.ceil(p.hp)}/${p.maxHp} · Maná ${Math.ceil(p.mp)}/${p.maxMp} · Energía ${Math.round(energy76)}/100 · EXP ${p.xp}/${p.next} · Ataque ${p.damage} · Defensa ${p.defense||0}</p><p>Puntos de mejora: ${p.skillPoints}</p><h3>Habilidades · Rango ${skillRank76()}</h3>${skills76.map(a=>`<p>${a.name} · ${a.cost} maná · ${a.cd}s</p>`).join('')}<h3>Equipamiento</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<button onclick="upgrade()">Mejorar ataque (+5)</button>`;if(type==='bag'){const items=(p.inventory||[]);s=`<h2>Bolsa</h2><p>🧪 Pociones: ${p.pots}</p><p>🪙 Monedas: ${p.gold}</p><h3>Equipamiento actual</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<h3>Objetos</h3>${items.length?items.map(x=>`<p>${x.icon} ${x.name} <span style="color:#d7bd7a">(${x.rarity})</span> ×${x.qty}${x.kind==='equipment'?` · <button onclick="equipItem('${x.name.replace(/'/g,"\\'")}')">Equipar</button>`:''}</p>`).join(''):'<p>Aún no has conseguido objetos. Derrota monstruos para conseguir botín.</p>'}`;}if(type==='smith')s=openSmith();if(type.startsWith('npc72:'))s=panel72(type.slice(6));if(type==='map')s=`<h2>Mapa del mundo</h2><canvas id="worldMap71" width="540" height="540" style="width:100%;height:auto;display:block;border:1px solid #b68b45;border-radius:6px"></canvas><p>⚪ Tú · 🟠 Monstruos · 🟣 Jefe · 🟡 Edificios</p>`;document.getElementById('modalContent').innerHTML=s;document.getElementById('modal').style.display='flex';if(type==='map')drawMap71()}
+function inventoryIcon162(kind){
+ const shapes={weapon:'<path d="M17 48L45 10l8 1-1 8-29 35z" fill="#b9d5df" stroke="#e8f4fa" stroke-width="2"/><path d="M12 42l15 12M17 50l-8 9" stroke="#ba9355" stroke-width="5" stroke-linecap="round"/>',helmet:'<path d="M12 32a20 22 0 0 1 40 0v17l-14 7V36H26v20l-14-7z" fill="#91aab8" stroke="#d6e1e6" stroke-width="2"/>',chest:'<path d="M21 10l11 7 11-7 15 12-9 13-6-4v25H21V31l-6 4-9-13z" fill="#987c56" stroke="#d6b98b" stroke-width="2"/>',boots:'<path d="M15 10h15v28l-15 9H7v10h23l8-9V10h15v36l-9 11H32" fill="#8a6848" stroke="#caaa84" stroke-width="2"/>',potion:'<path d="M26 8h12v14l13 21q6 15-19 15T13 43l13-21z" fill="#b94051" stroke="#e9c2bc" stroke-width="2"/><path d="M24 8h16v7H24z" fill="#c59b60"/><path d="M21 38l-4 9" stroke="#ffd4d9" stroke-width="3"/>',other:'<path d="M10 21l22-12 22 12v28L32 60 10 49z" fill="#557784" stroke="#a6c3cb" stroke-width="2"/><path d="M10 21l22 13 22-13M32 34v26" fill="none" stroke="#a6c3cb" stroke-width="2"/>'};
+ return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+(shapes[kind]||shapes.other)+'</svg>');
+}
+function inventoryEscape162(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderInventory162(){
+ const items=p.inventory||[],capacity=Math.max(30,items.length+(p.pots>0?1:0)),cells=[];
+ if(p.pots>0)cells.push({name:'Poción de vida',slot:'potion',qty:p.pots,i:-1});
+ items.forEach((it,i)=>cells.push({...it,i}));
+ const tile=(it,label)=>it?'<img src="'+inventoryIcon162(it.slot||'other')+'" alt=""><small>'+inventoryEscape162(label||it.name)+'</small>'+(it.qty?'<b>'+it.qty+'</b>':''):'<span class="invEmpty">'+inventoryEscape162(label||'')+'</span>';
+ return '<h2>Inventario</h2><p>Oro: '+p.gold+' · '+cells.length+'/'+capacity+' espacios</p><h3>Equipamiento</h3><div class="invEquip162">'+EQUIP_SLOTS.map(([slot,label])=>'<div class="invCell162" title="'+inventoryEscape162(p.equipment[slot]?.name||label)+'">'+tile(p.equipment[slot],label)+'</div>').join('')+'</div><h3>Bolsa</h3><div class="invGrid162">'+Array.from({length:capacity},(_,i)=>{const it=cells[i];return it?'<button class="invCell162" onclick="inspectItem162('+it.i+')" aria-label="'+inventoryEscape162(it.name)+'">'+tile(it)+'</button>':'<div class="invCell162 empty"></div>';}).join('')+'</div><div id="invDetail162" aria-live="polite">Selecciona un objeto para ver sus detalles.</div>';
+}
+window.inspectItem162=function(i){const it=i===-1?{name:'Poción de vida',qty:p.pots}:p.inventory[i];if(!it)return;document.getElementById('invDetail162').innerHTML='<strong>'+inventoryEscape162(it.name)+'</strong> · Cantidad: '+it.qty+(it.rarity?' · '+inventoryEscape162(it.rarity):'')+(it.kind==='equipment'?'<br> Ataque +'+(it.attack||0)+' · Defensa +'+(it.defense||0)+' · PV +'+(it.hp||0)+' <button onclick="equipInventory162('+i+')">Equipar</button>':i===-1?'<button onclick="potion();openPanel(\'bag\')">Usar</button>':'');};
+window.equipInventory162=i=>{const it=p.inventory[i];if(it)equipItem(it.name);};
+function openPanel(type){let s='';ensureEquipment();if(type==='hero')s=`<h2>Héroe · Nivel ${p.lvl}</h2><p>PV ${Math.ceil(p.hp)}/${p.maxHp} · Maná ${Math.ceil(p.mp)}/${p.maxMp} · Energía ${Math.round(energy76)}/100 · EXP ${p.xp}/${p.next} · Ataque ${p.damage} · Defensa ${p.defense||0}</p><p>Puntos de mejora: ${p.skillPoints}</p><h3>Habilidades · Rango ${skillRank76()}</h3>${skills76.map(a=>`<p>${a.name} · ${a.cost} maná · ${a.cd}s</p>`).join('')}<h3>Equipamiento</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<button onclick="upgrade()">Mejorar ataque (+5)</button>`;if(type==='bag')s=renderInventory162();if(type==='smith')s=openSmith();if(type.startsWith('npc72:'))s=panel72(type.slice(6));if(type==='map')s=`<h2>Mapa del mundo</h2><canvas id="worldMap71" width="540" height="540" style="width:100%;height:auto;display:block;border:1px solid #b68b45;border-radius:6px"></canvas><p>⚪ Tú · 🟠 Monstruos · 🟣 Jefe · 🟡 Edificios</p>`;document.getElementById('modalContent').innerHTML=s;document.getElementById('modal').style.display='flex';if(type==='map')drawMap71()}
 function closePanel(){document.getElementById('modal').style.display='none'}
 function upgrade(){if(p.skillPoints<=0){msg('No tienes puntos');return}p.skillPoints--;p.baseDamage=(p.baseDamage||p.damage)+5;recalcEquipment();openPanel('hero');save()}
 window.attack=attack;window.special=special;window.potion=potion;window.lockTarget=lockTarget;window.openPanel=openPanel;window.closePanel=closePanel;window.upgrade=upgrade;window.equipItem=equipItem;
@@ -1285,9 +1270,9 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
 }
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobileQuality?1.15:1.5))}
 window.addEventListener('resize',resize);
-try{const d=JSON.parse(localStorage.getItem('mirWorld3D'));if(d){Object.assign(p,d.p);kills=d.kills||0;questKills=d.questKills||0;bossRespawnAt=Number(d.bossRespawnAt)||0}}catch(e){} if(!Array.isArray(p.inventory))p.inventory=[];ensureEquipment();recalcEquipment();refreshEquipmentVisual();
+try{const d=JSON.parse(localStorage.getItem('mirWorld3D'));if(d){Object.assign(p,d.p);kills=d.kills||0;questKills=d.questKills||0;bossRespawnAt=Number(d.bossRespawnAt)||0}}catch(e){} if(!Array.isArray(p.inventory))p.inventory=[];ensureEquipment();clearLegacyLoot162();recalcEquipment();refreshEquipmentVisual();save();
 hud();load.textContent='Mundo preparado. ¡Adéntrate en el entorno!';document.getElementById('loading').style.display='none';
-let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){update(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
+let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){vegetationWind162.value=t*.001;update(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
 function updateHeroPortrait(root){
  const img=document.getElementById('heroPortrait');if(!img||!root)return;
  const previous=renderer.getRenderTarget(),target=new THREE.WebGLRenderTarget(192,192);
@@ -1318,6 +1303,26 @@ async function enterModular119(config){
 try{const savedModular=JSON.parse(localStorage.getItem('mirModular139')||'null');if(savedModular&&['Male','Female'].includes(savedModular.sex)){enterModular119({...savedModular,name:String(savedModular.name||'Aventurero').slice(0,24)});}else location.replace('modular-preview.html?v=152');}catch(e){console.error('Modular profile unavailable',e);location.replace('modular-preview.html?v=152');}
 
 
+// GPU vegetation sway: anchored roots, independent phase per instance.
+const vegetationWind162={value:0};
+function windMaterial162(source,strength){
+ const mat=source.clone();
+ const previous=mat.onBeforeCompile;
+ mat.onBeforeCompile=shader=>{
+ if(previous)previous.call(mat,shader);
+ shader.uniforms.mirWindTime=vegetationWind162;
+ shader.vertexShader='uniform float mirWindTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ #ifdef USE_INSTANCING
+ float mirPhase=instanceMatrix[3].x*.17+instanceMatrix[3].z*.23;
+ float mirHeight=clamp(position.y,0.0,1.0);
+ float mirBend=mirHeight*mirHeight;
+ transformed.x+=mirBend*${strength.toFixed(3)}*(sin(mirWindTime*1.4+mirPhase)+.35*sin(mirWindTime*2.7+mirPhase*1.7));
+ transformed.z+=mirBend*${(strength*.55).toFixed(3)}*cos(mirWindTime*1.1+mirPhase);
+ #endif`);
+ };
+ mat.customProgramCacheKey=()=> 'mirWind162:'+strength;
+ return mat;
+}
 function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  try{
  const root=g.scene;root.updateMatrixWorld(true);
@@ -1329,7 +1334,7 @@ function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  for(const [mat,geos] of buckets){const count=geos.reduce((n,g)=>n+g.attributes.position.count,0);const pos=new Float32Array(count*3),nor=new Float32Array(count*3),uv=new Float32Array(count*2);let off=0;
  for(const geo of geos){const a=geo.attributes.position,b=geo.attributes.normal,c=geo.attributes.uv;for(let i=0;i<a.count;i++){const j=off+i;pos.set([(a.getX(i)-center.x)/size.y,(a.getY(i)-bounds.min.y)/size.y,(a.getZ(i)-center.z)/size.y],j*3);nor.set([b.getX(i),b.getY(i),b.getZ(i)],j*3);if(c)uv.set([c.getX(i),c.getY(i)],j*2);}off+=a.count;geo.dispose();}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.computeBoundingSphere();
- const mesh=new THREE.InstancedMesh(geo,mat,sites.length);const dummy=new THREE.Object3D();sites.forEach((v,i)=>{dummy.position.set(v.x,surfaceY(v.x,v.z)-(kind===0?1.7:.2),v.z);dummy.rotation.y=i*2.399;dummy.scale.setScalar(v.s*(kind===0?7.2:10.0));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=!mobileQuality;mesh.receiveShadow=!mobileQuality;group.add(mesh);
+ const mesh=new THREE.InstancedMesh(geo,windMaterial162(mat,.022),sites.length);const dummy=new THREE.Object3D();sites.forEach((v,i)=>{dummy.position.set(v.x,surfaceY(v.x,v.z)-(kind===0?1.7:.2),v.z);dummy.rotation.y=i*2.399;dummy.scale.setScalar(v.s*(kind===0?7.2:10.0));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=!mobileQuality;mesh.receiveShadow=!mobileQuality;group.add(mesh);
  }if(!group.children.length)throw Error('Árbol sin mallas');scene.add(group);sites.forEach(v=>scene.remove(v.g));
  }catch(e){console.warn('Bosque: se mantienen árboles provisionales',e);}
  },e=>console.warn('No se pudo cargar árbol',e));}
@@ -1362,7 +1367,7 @@ installForest("models/model-35.glb",1);
     const b=new THREE.Box3().setFromObject(v),sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());if(sz.y<.001)continue;
     v.traverse(o=>{if(!o.isMesh)return;
      const geo=o.geometry.clone();geo.applyMatrix4(o.matrixWorld);geo.translate(-c.x,-b.min.y,-c.z);geo.scale(1/sz.y,1/sz.y,1/sz.y);
-     const mesh=new THREE.InstancedMesh(geo,o.material,points.length),d=new THREE.Object3D();
+     const mesh=new THREE.InstancedMesh(geo,Array.isArray(o.material)?o.material.map(m=>windMaterial162(m,.085)):windMaterial162(o.material,.085),points.length),d=new THREE.Object3D();
      points.forEach((p,i)=>{d.position.set(p.x,surfaceY(p.x,p.z)-.04,p.z);d.rotation.y=p.angle;d.scale.setScalar(p.scale*(p.bush?.95:.48));d.updateMatrix();mesh.setMatrixAt(i,d.matrix);});
      mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=!mobileQuality;scene.add(mesh);
     });
