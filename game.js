@@ -152,20 +152,20 @@ function roadDistance111(x,z,r){
 function villageInside164(x,z){return x>=-53&&x<=24&&z>=-38&&z<=24;}
 function villageStone164(x,z){
  if(!villageInside164(x,z))return 0;
- const noise=.13*Math.sin(x*2.1+z*.8)*Math.cos(z*1.7);
+ const noise=.22*Math.sin(x*2.1+z*.8)*Math.cos(z*1.7)+.12*Math.sin(x*4.7-z*3.2);
  const treeRadius=Math.hypot((x+11.5)/8,(z+14)/7);
- const treeMask=THREE.MathUtils.smoothstep(treeRadius+noise*.15,.91,1.08);
- const lakeMask=THREE.MathUtils.smoothstep(lakeDistance(x,z)+noise,3.5,4.5);
- return Math.min(treeMask,lakeMask);
+ const treeMask=THREE.MathUtils.smoothstep(treeRadius+noise*.18,.88,1.12);
+ const lakeMask=THREE.MathUtils.smoothstep(lakeDistance(x,z)+noise,3.25,4.85);
+ const edge=Math.min(x+53,24-x,z+38,24-z);const gate=THREE.MathUtils.smoothstep(x,22,24)*(1-THREE.MathUtils.smoothstep(Math.abs(z+14),1.4,2.3));const perimeter=THREE.MathUtils.smoothstep(edge+noise*Math.min(1,Math.max(0,edge)*3),0,1.45-.95*gate);return Math.min(treeMask,lakeMask,perimeter);
 }
 {
  const w=77,h=62,cx=-14.5,cz=-7;
- const geo=new THREE.PlaneGeometry(w,h,Math.ceil(w*3),Math.ceil(h*3));
+ const geo=new THREE.PlaneGeometry(w,h,Math.ceil(w*4),Math.ceil(h*4));
  const p=geo.attributes.position,uv=geo.attributes.uv,edges=[];
  for(let j=0;j<p.count;j++){
   const x=cx+p.getX(j),z=cz-p.getY(j);
   p.setZ(j,landHeight(x,z));uv.setXY(j,x/2.8,-z/2.8);
-  const gateBlend=THREE.MathUtils.smoothstep(x,21.5,24)*(1-THREE.MathUtils.smoothstep(Math.abs(z+14),1.2,2.05));edges.push(villageStone164(x,z)*(1-gateBlend));
+  edges.push(villageStone164(x,z));
  }
  geo.setAttribute('roadEdge111',new THREE.Float32BufferAttribute(edges,1));geo.computeVertexNormals();
  const pavement=new THREE.Mesh(geo,stoneRoad111);pavement.rotation.x=-Math.PI/2;pavement.position.set(cx,.045,cz);pavement.receiveShadow=true;pavement.renderOrder=3;scene.add(pavement);
@@ -173,7 +173,7 @@ function villageStone164(x,z){
 for(const [x,z,u,v,stone] of roadSegments111){
  if(stone)continue;
  const len=Math.hypot(u-x,v-z),horizontal=z===v,half=2.05;
- const minX=Math.min(x,u)-(x===24?2.5:horizontal?(x===24||u===24?0:half):half),maxX=Math.max(x,u)+(horizontal?(x===24||u===24?0:half):half);
+ const minX=Math.min(x,u)-(x===24?.55:horizontal?(x===24||u===24?0:half):half),maxX=Math.max(x,u)+(horizontal?(x===24||u===24?0:half):half);
  const minZ=Math.min(z,v)-half,maxZ=Math.max(z,v)+half;
  const w=maxX-minX,h=maxZ-minZ,cx=(minX+maxX)/2,cz=(minZ+maxZ)/2;
  const geo=new THREE.PlaneGeometry(w,h,Math.ceil(w*4),Math.ceil(h*4));
@@ -184,7 +184,7 @@ for(const [x,z,u,v,stone] of roadSegments111){
   uv.setXY(j,wx/2.8,-wz/2.8);
   const dist=Math.min(...roadSegments111.map(r=>roadDistance111(wx,wz,r)));
   const noise=.10*Math.sin(wx*3.1+wz*2.7)*Math.sin(wx*1.7-wz*4.1);
-  const fade=stone?1:1-THREE.MathUtils.smoothstep(wx+noise*8,60,78);edges.push(THREE.MathUtils.clamp((half-dist+noise)/.85,0,1)*fade*THREE.MathUtils.smoothstep(wx,21.5,24));
+  const fade=stone?1:1-THREE.MathUtils.smoothstep(wx+noise*8,60,78);edges.push(THREE.MathUtils.clamp((half-dist+noise)/.85,0,1)*fade*THREE.MathUtils.smoothstep(wx,23.45,24.25));
  }
  geo.setAttribute('roadEdge111',new THREE.Float32BufferAttribute(edges,1));geo.computeVertexNormals();
  const road=new THREE.Mesh(geo,stone?stoneRoad111:dirtRoad111);road.rotation.x=-Math.PI/2;road.position.set(cx,.045,cz);road.receiveShadow=true;road.renderOrder=-5;scene.add(road);
