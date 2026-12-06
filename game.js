@@ -113,7 +113,7 @@ const rg68=new THREE.IcosahedronGeometry(1,1);const rp68=rg68.attributes.positio
 
 // Grass variation patches and a winding earth path.
 for(let i=0;i<0;i++){const x=(Math.sin(i*91.7)*.5+.5)*150-75,z=(Math.cos(i*37.2)*.5+.5)*150-75;if(Math.hypot(x+34,z+28)<13.5)continue;const patch=new THREE.Mesh(new THREE.CircleGeometry(THREE.MathUtils.randFloat(1.2,2.5),18),mats.grass[i%4]);patch.rotation.x=-Math.PI/2;patch.position.set(x,.008,z);patch.receiveShadow=true;scene.add(patch);}
-const villageRoads98=[[-23,-24,0,-24],[-23,-4,0,-4],[-23,-24,-23,-4],[0,-24,0,-4],[0,-14,139,-14]];
+const villageRoads98=[[-23,-24,0,-24],[-23,-4,0,-4],[-23,-24,-23,-4],[0,-24,0,-4],[0,-14,78,-14]];
 const pathCurve={getPoints(n){return villageRoads98.flatMap(([x,z,u,v])=>Array.from({length:Math.max(2,Math.ceil(Math.hypot(u-x,v-z)*2))},(_,i)=>new THREE.Vector3(x+(u-x)*i/(Math.max(2,Math.ceil(Math.hypot(u-x,v-z)*2))-1),.045,z+(v-z)*i/(Math.max(2,Math.ceil(Math.hypot(u-x,v-z)*2))-1))));}};
 // PBR road surfaces, with continuous world-space UVs and soft outer edges.
 function roadMaterial111(folder,stem,fallback,tint,normalStrength){
@@ -134,7 +134,7 @@ function roadMaterial111(folder,stem,fallback,tint,normalStrength){
 }
 const dirtRoad111=roadMaterial111('arena','stony_dirt_path',dirtTex,0xbba180,.65);
 const stoneRoad111=roadMaterial111('piedra','grassy_cobblestone',stoneTex,0xffffff,.85);
-const roadSegments111=[...villageRoads98.slice(0,4).map(r=>[...r,true]),[0,-14,24,-14,true],[24,-14,139,-14,false]];
+const roadSegments111=[...villageRoads98.slice(0,4).map(r=>[...r,true]),[0,-14,24,-14,true],[24,-14,78,-14,false]];
 function roadDistance111(x,z,r){
  const [a,b,c,d]=r,dx=c-a,dz=d-b,t=THREE.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz),0,1);
  return Math.hypot(x-a-t*dx,z-b-t*dz);
@@ -152,7 +152,7 @@ for(const [x,z,u,v,stone] of roadSegments111){
   uv.setXY(j,wx/(stone?2.8:3.5),-wz/(stone?2.8:3.5));
   const dist=Math.min(...roadSegments111.map(r=>roadDistance111(wx,wz,r)));
   const noise=.10*Math.sin(wx*3.1+wz*2.7)*Math.sin(wx*1.7-wz*4.1);
-  edges.push(THREE.MathUtils.clamp((half-dist+noise)/.48,0,1));
+  const fade=stone?1:1-THREE.MathUtils.smoothstep(wx+noise*8,60,78);edges.push(THREE.MathUtils.clamp((half-dist+noise)/.85,0,1)*fade);
  }
  geo.setAttribute('roadEdge111',new THREE.Float32BufferAttribute(edges,1));geo.computeVertexNormals();
  const road=new THREE.Mesh(geo,stone?stoneRoad111:dirtRoad111);road.rotation.x=-Math.PI/2;road.position.set(cx,.045,cz);road.receiveShadow=true;road.renderOrder=stone?3:2;scene.add(road);
@@ -233,6 +233,8 @@ function house(x,z,s=1){
 tree(-11.5,-14,4.64);
 for(const [x,z,k] of [[-65,-34,1.25],[-64,-12,1.4],[-65,13,1.3],[-62,40,1.45],[-38,49,1.3],[-14,52,1.4],[10,51,1.25],[33,55,1.35],[-38,-59,1.3],[-13,-58,1.4],[13,-59,1.25],[38,-57,1.35]])tree(x,z,k);
 
+// Magic-wolf clearing: perimeter trees leave packs, guards and central approach unobstructed.
+for(const [x,z,s] of [[69,-34,.95],[78,-35,1.15],[90,-37,1.02],[102,-34,1.18],[115,-36,1.05],[129,-35,1.2],[143,-35,1.12],[155,-29,1.15],[160,-17,1.3],[157,-4,1.08],[146,7,1.2],[132,9,1.02],[119,8,1.12],[105,8,1.05],[92,10,1.2],[80,8,1.05],[68,5,.95]])tree(x,z,s);
 // Open village: no perimeter meshes or invisible wall colliders.
 const villageWalls71=[[-53,-38,24,-38],[-53,-38,-53,24],[-53,24,24,24],[24,-38,24,-18],[24,-10,24,24]];
 // Wooden fence and original open gate, extracted from the uploaded GLB.
@@ -460,7 +462,7 @@ function loadGolemAssets(){
    for(const [key,clip] of Object.entries(mapping))if(clip)mob.userData.golemActions[key]=mob.userData.golemMixer.clipAction(clip);
    if(!mapping.idle&&clips.length===1&&!mapping.walk&&!mapping.attack&&!mapping.damage)mob.userData.golemActions.idle=mob.userData.golemMixer.clipAction(clips[0]);
    mob.userData.golemState='';
-   playGolemAction(mob,'idle',true);
+   playGolemAction(mob,'idle',true);mob.userData.golemMixer.update(0);groundAlphaWolf(mob);mob.userData.wolfGroundTimer=(mob.userData.phase%8)*.04;
   }
   giantGolemTemplate=gltf.scene;giantGolemAnimations=gltf.animations||[];
   if(boss?.userData.isGiantBoss)attachGiantBossModel(boss);
@@ -490,13 +492,13 @@ function playGolemAction(mob,state,force=false){
  mob.userData.golemState=key;
 }
 function groundAlphaWolf(group){
- const visual=group.userData.giantModel;if(!visual)return;
+ const visual=group.userData.giantModel||group.userData.wolfVisual;if(!visual)return;
  visual.position.y=0;group.updateMatrixWorld(true);
  let minY=Infinity;const v=new THREE.Vector3();
  visual.traverse(o=>{
   if(!o.isMesh||!o.geometry?.attributes.position)return;
   const pos=o.geometry.attributes.position;
-  if(o.isSkinnedMesh){o.skeleton.update();const step=Math.max(1,Math.floor(pos.count/1800));for(let i=0;i<pos.count;i+=step){v.fromBufferAttribute(pos,i);if(o.boneTransform)o.boneTransform(i,v);else if(o.applyBoneTransform)o.applyBoneTransform(i,v);v.applyMatrix4(o.matrixWorld);minY=Math.min(minY,v.y);}}
+  if(o.isSkinnedMesh){o.skeleton.update();const step=Math.max(1,Math.floor(pos.count/(group.userData.isGiantBoss?1800:900)));for(let i=0;i<pos.count;i+=step){v.fromBufferAttribute(pos,i);if(o.boneTransform)o.boneTransform(i,v);else if(o.applyBoneTransform)o.applyBoneTransform(i,v);v.applyMatrix4(o.matrixWorld);minY=Math.min(minY,v.y);}}
   else{if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const b=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);minY=Math.min(minY,b.min.y);}
  });
  if(Number.isFinite(minY))visual.position.y=group.position.y-minY-.035;
@@ -1182,7 +1184,8 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
   if(m.userData.wolfVisual){
    const v=m.userData.wolfVisual,actions=m.userData.golemActions||{};
    const wind=m.userData.attackWindup||0;
-   v.position.y=0;
+   m.userData.wolfGroundTimer=(m.userData.wolfGroundTimer||0)-dt;
+   if(m.userData.wolfGroundTimer<=0){groundAlphaWolf(m);m.userData.wolfGroundTimer=.22;}
    v.position.z=wind>0&&!actions.attack?.22*Math.sin(Math.PI*(1-wind/.20)):0;
   }
   if(d>=2.65){m.userData.cool=0;m.userData.attackWindup=0;}
@@ -1274,7 +1277,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
  }
  if(p.hp<=0){p.hp=p.maxHp;p.mp=p.maxMp;p.gold=Math.max(0,p.gold-15);player.position.set(12,0,13);msg('Has regresado a la aldea');hud()}
  for(const m of mobs)if(m.userData.alive)m.position.y=surfaceY(m.position.x,m.position.z);if(boss&&boss.userData.alive)boss.position.y=surfaceY(boss.position.x,boss.position.z);if(!boss&&kills>=7&&Date.now()>=bossRespawnAt){bossRespawnAt=0;spawnBoss();}
- for(const m of mobs){const u=m.userData;if(u.alive||!u.respawnAt||Date.now()<u.respawnAt)continue;u.respawnAt=0;u.alive=true;u.hp=u.max;u.cool=0;u.attackWindup=0;u.golemState='';u.returning=false;m.position.copy(u.home);m.position.y=surfaceY(m.position.x,m.position.z);m.rotation.y=-Math.PI/2;scene.add(m);u.healthBar?.set(1);playGolemAction(m,'idle',true);}
+ for(const m of mobs){const u=m.userData;if(u.alive||!u.respawnAt||Date.now()<u.respawnAt)continue;u.respawnAt=0;u.alive=true;u.hp=u.max;u.cool=0;u.attackWindup=0;u.golemState='';u.returning=false;m.position.copy(u.home);m.position.y=surfaceY(m.position.x,m.position.z);m.rotation.y=-Math.PI/2;scene.add(m);u.healthBar?.set(1);playGolemAction(m,'idle',true);u.golemMixer?.update(0);groundAlphaWolf(m);}
  if(target&&!target.userData.alive)target=null;
  const desired=new THREE.Vector3(player.position.x+Math.sin(camYaw)*camDistance*Math.cos(camPitch),player.position.y+1.8+camDistance*Math.sin(camPitch),player.position.z+Math.cos(camYaw)*camDistance*Math.cos(camPitch));
  camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(player.position.x,Math.max(.7,player.position.y+1.05),player.position.z);
@@ -1342,11 +1345,12 @@ installForest("models/model-35.glb",1);
    const roadSamples=pathCurve.getPoints(180);
    let seed=8126;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
    const sites=[];const centers=[[-52,-15],[-52,15],[-45,42],[-24,45],[0,45],[21,43],[35,26],[43,-35],[55,5],[63,-33],[-10,-48],[18,-48],[35,-48],[-55,-48],[0,8],[8,0],[20,-5],[32,-5],[45,-5],[55,-23],[65,-5],[80,-25],[95,-4],[110,-25]];
+   centers.push([73,-30],[85,-31],[98,-31],[112,-31],[125,-28],[144,-27],[153,-18],[151,-3],[137,3],[123,3],[111,1],[97,1],[83,1],[72,-3]);
    centers.push([-46,-31],[-35,-32],[-28,-32],[-12,-34],[5,-34],[20,-34],[-46,17],[-36,17],[-24,19],[0,19],[12,19],[20,12],[19,1],[-7,-14],[-16,-14],[-31,-1],[-47,-2]);
    for(const [cx,cz] of centers){for(let i=0;i<(mobileQuality?15:30);i++){
     const x=cx+(rnd()-.5)*9,z=cz+(rnd()-.5)*9;
     if((x> -55&&x<26&&z> -40&&z<26&&(x< -51||x>22||z< -36||z>22))||(Math.hypot(x-11,z+8)<4)||(Math.hypot(x-14,z+20)<4)||(Math.hypot(x+17,z+26)<4)||(Math.hypot(x+5,z+29)<4)||(x>-32&&x< -6&&z>3&&z<22)||(x>-25&&x<22&&z>-37&&z< -25)||(x>0&&x<10&&z>-8&&z<3)||Math.hypot(x+11.5,z+14)<4||lakeDistance(x,z)<2.5||surfaceY(x,z)>9||roadSamples.some(p=>Math.hypot(p.x-x,p.z-z)<4))continue;
-    if(x>70&&z>-40&&z<14)continue;
+    if(x>70&&z>-40&&z<14&&(Math.abs(z+14)<5||ENEMY_FORMATION.packCenters.some(([px,pz])=>Math.hypot(x-px,z-pz)<5.8)||Math.hypot(x-142,z+14)<9||Math.hypot(x-132,z+14)<6))continue;
     if(worldColliders.some(o=>o.type==='circle'?Math.hypot(x-o.x,z-o.z)<o.r+1:Math.abs(x-o.x)<o.hx+1&&Math.abs(z-o.z)<o.hz+1))continue;
     if(sites.some(p=>Math.hypot(p.x-x,p.z-z)<1.1))continue;
     sites.push({x,z,bush:rnd()<.32,angle:rnd()*Math.PI*2,scale:.7+rnd()*.6});
