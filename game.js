@@ -504,7 +504,7 @@ function groundAlphaWolf(group){
 function attachGiantBossModel(group){
  if(!giantGolemTemplate||group.userData.giantModel)return;
  const model=cloneRiggedModel(giantGolemTemplate);
- const bossVisual=new THREE.Group();bossVisual.add(fitWolf(model,4.08));
+ const bossVisual=new THREE.Group();bossVisual.add(fitWolf(model,4.896));
  // Corrección de orientación del GLB: el frente quedaba invertido al combinarse con el giro de persecución del jefe.
  // Preserve the GLB authored root transform; normal wolves use the same orientation.
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
@@ -533,7 +533,7 @@ function spawnBoss(){
  boss.userData={hp:1800,max:1800,cool:1.2,alive:true,isGiantBoss:true,giantAttackPulse:0,giantAnimTime:0};
  scene.add(boss);
  if(giantGolemTemplate)attachGiantBossModel(boss);
- boss.userData.healthBar=makeHealthBar(boss,4.55,2.7);
+ boss.userData.healthBar=makeHealthBar(boss,5.37,3.24);
  document.getElementById('bossbar').style.display='none';
  document.getElementById('bossname').textContent='ALFA DE LOS LOBOS MÁGICOS';
 }
