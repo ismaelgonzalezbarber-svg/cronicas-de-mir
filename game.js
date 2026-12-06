@@ -541,6 +541,17 @@ function safeVillage(x,z){return x>-53&&x<24&&z>-38&&z<24;}
 const ENEMY_FORMATION={packCenters:[[79,-17],[79,-11],[91,-17],[91,-11],[103,-17],[103,-11]],packSize:3,packRadius:2.1,boss:[142,-14],guardianOffsets:[[-10,-4],[-10,4]],facing:-Math.PI/2};
 function encounterSpawns(f){const out=[];for(const [x,z] of f.packCenters)for(let i=0;i<f.packSize;i++){const a=i*Math.PI*2/f.packSize;out.push({x:x+Math.cos(a)*f.packRadius,z:z+Math.sin(a)*f.packRadius,guardian:false});}for(const [dx,dz] of f.guardianOffsets)out.push({x:f.boss[0]+dx,z:f.boss[1]+dz,guardian:true});return out;}
 let mobs=[];for(const [i,spawn] of encounterSpawns(ENEMY_FORMATION).entries()){const obj=new THREE.Group();obj.position.set(spawn.x,0,spawn.z);obj.rotation.y=ENEMY_FORMATION.facing;obj.userData={type:'wolf',hp:85,max:85,alive:true,cool:0,phase:i,home:obj.position.clone(),guardian:spawn.guardian,golemLoaded:false,returning:false};scene.add(obj);mobs.push(obj);}
+// Patrol within each original spawn's neighbourhood; combat return is independent.
+function patrolWolf170(m,dt){
+ const u=m.userData,home=u.home,r=u.guardian?.85:1.25;
+ u.patrolAngle170=(u.patrolAngle170??(u.phase*2.399)) + dt*(u.guardian?.55:.72);
+ const x=home.x+Math.cos(u.patrolAngle170)*r,z=home.z+Math.sin(u.patrolAngle170)*r;
+ const dx=x-m.position.x,dz=z-m.position.z,d=Math.hypot(dx,dz);
+ if(d<.001)return false;
+ const step=Math.min(d,1.15*dt);
+ m.position.x+=dx/d*step;m.position.z+=dz/d*step;
+ m.rotation.y=Math.atan2(dx,dz);return true;
+}
 function returnEnemyHome(entity,dt,speed){const u=entity.userData,home=u.home;u.attackWindup=0;u.cool=0;const dx=home.x-entity.position.x,dz=home.z-entity.position.z,d=Math.hypot(dx,dz);if(d<=.08){entity.position.x=home.x;entity.position.z=home.z;entity.rotation.y=ENEMY_FORMATION.facing;u.returning=false;return false;}const step=Math.min(d,speed*dt);entity.position.x+=dx/d*step;entity.position.z+=dz/d*step;entity.rotation.y=Math.atan2(dx,dz);return true;}
 loadGolemAssets();
 let boss=null,bossRespawnAt=0;
@@ -1195,9 +1206,9 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
  updateCombatEffects(dt);
  for(const m of mobs)if(m.userData.alive){
   let d=safeVillage(player.position.x,player.position.z)?Infinity:m.position.distanceTo(player.position);
-  if(d>=15&&!m.userData.returning&&Math.hypot(m.position.x-m.userData.home.x,m.position.z-m.userData.home.z)>.08){m.userData.returning=true;playGolemAction(m,'walk',true);}
+  if(d>=15&&m.userData.aggro170){m.userData.aggro170=false;m.userData.returning=true;playGolemAction(m,'walk',true);}if(d<15&&!m.userData.returning)m.userData.aggro170=true;
   let chasing=false;
-  if(m.userData.returning){chasing=returnEnemyHome(m,dt,2.1);d=Infinity;}
+  if(m.userData.returning){chasing=returnEnemyHome(m,dt,2.1);d=Infinity;}else if(!m.userData.aggro170){chasing=patrolWolf170(m,dt);}
   if(d<15&&d>2.0){const v=new THREE.Vector3().subVectors(player.position,m.position).normalize();m.position.addScaledVector(v,1.2*dt);m.position.x=Math.max(m.userData.guardian?125:73,m.position.x);m.position.z=THREE.MathUtils.clamp(m.position.z,-39,11);chasing=true;m.rotation.y=Math.atan2(v.x,v.z);}
   if(m.userData.golemMixer){
    m.userData.golemMixer.update(dt);
@@ -1300,7 +1311,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
  }
  if(p.hp<=0){p.hp=p.maxHp;p.mp=p.maxMp;p.gold=Math.max(0,p.gold-15);player.position.set(12,0,13);msg('Has regresado a la aldea');hud()}
  for(const m of mobs)if(m.userData.alive)m.position.y=surfaceY(m.position.x,m.position.z);if(boss&&boss.userData.alive)boss.position.y=surfaceY(boss.position.x,boss.position.z);if(!boss&&kills>=7&&Date.now()>=bossRespawnAt){bossRespawnAt=0;spawnBoss();}
- for(const m of mobs){const u=m.userData;if(u.alive||!u.respawnAt||Date.now()<u.respawnAt)continue;u.respawnAt=0;u.alive=true;u.hp=u.max;u.cool=0;u.attackWindup=0;u.golemState='';u.returning=false;m.position.copy(u.home);m.position.y=surfaceY(m.position.x,m.position.z);m.rotation.y=-Math.PI/2;scene.add(m);u.healthBar?.set(1);playGolemAction(m,'idle',true);u.golemMixer?.update(0);groundAlphaWolf(m);}
+ for(const m of mobs){const u=m.userData;if(u.alive||!u.respawnAt||Date.now()<u.respawnAt)continue;u.respawnAt=0;u.alive=true;u.hp=u.max;u.cool=0;u.attackWindup=0;u.golemState='';u.returning=false;u.aggro170=false;u.patrolAngle170=undefined;m.position.copy(u.home);m.position.y=surfaceY(m.position.x,m.position.z);m.rotation.y=-Math.PI/2;scene.add(m);u.healthBar?.set(1);playGolemAction(m,'idle',true);u.golemMixer?.update(0);groundAlphaWolf(m);}
  if(target&&!target.userData.alive)target=null;
  const desired=new THREE.Vector3(player.position.x+Math.sin(camYaw)*camDistance*Math.cos(camPitch),player.position.y+1.8+camDistance*Math.sin(camPitch),player.position.z+Math.cos(camYaw)*camDistance*Math.cos(camPitch));
  camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(player.position.x,Math.max(.7,player.position.y+1.05),player.position.z);
