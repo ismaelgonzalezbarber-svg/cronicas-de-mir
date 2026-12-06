@@ -571,18 +571,25 @@ loadGolemAssets();
 let boss=null,bossRespawnAt=0,bearBoss=null,bearBossRespawnAt=0,bearTemplate=null,bearAnimations=[];
 function attachBear178(m){
  if(!bearTemplate||m.userData.wolfVisual||m.userData.giantModel)return;
- const u=m.userData,model=cloneRiggedModel(bearTemplate),visual=new THREE.Group();visual.add(fitWolf(model,u.isGiantBoss?7.2:1.95));m.add(visual);
+ const u=m.userData,model=cloneRiggedModel(bearTemplate),visual=new THREE.Group();const fit=new THREE.Group();fit.add(model);visual.add(fit);m.add(visual);
  model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=!mobileQuality;o.frustumCulled=false;}});
  const mixer=new THREE.AnimationMixer(model),actions={},clips=bearAnimations;
  const mapping=wolfClips(clips);mapping.walk=clips.find(c=>/walk|run|trot|locomotion|moving/i.test(c.name))||mapping.walk;mapping.attack=clips.find(c=>/attack|bite|slash|pounce|swipe|maul/i.test(c.name))||mapping.attack;
  if(!mapping.idle)mapping.idle=clips.find(c=>/idle|rest/i.test(c.name))||clips[0];
  for(const [key,clip] of Object.entries(mapping))if(clip)actions[key]=mixer.clipAction(clip);
  if(u.isGiantBoss){u.giantModel=visual;u.giantMixer=mixer;u.giantActions=actions;actions.idle?.play();}else{u.wolfVisual=visual;u.golemMixer=mixer;u.golemActions=actions;u.golemLoaded=true;playGolemAction(m,'idle',true);}
- mixer.update(0);groundAlphaWolf(m);u.wolfGroundTimer=(u.phase||0)%8*.04;
+ mixer.update(0);
+ // The authored bear's skin uses different units from its bind-pose geometry.
+ // Measure the evaluated skin in the holder frame, not the unanimated geometry bounds.
+ const h=u.isGiantBoss?4.5:1.65;
+ function measure(){m.updateMatrixWorld(true);const bounds=new THREE.Box3(),v=new THREE.Vector3(),inv=new THREE.Matrix4().copy(visual.matrixWorld).invert();model.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes.position)return;const pos=o.geometry.attributes.position;if(o.isSkinnedMesh)o.skeleton.update();const step=Math.max(1,Math.floor(pos.count/8000));for(let i=0;i<pos.count;i+=step){v.fromBufferAttribute(pos,i);if(o.isSkinnedMesh){if(o.boneTransform)o.boneTransform(i,v);else if(o.applyBoneTransform)o.applyBoneTransform(i,v);}v.applyMatrix4(o.matrixWorld).applyMatrix4(inv);if(Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.z))bounds.expandByPoint(v);}});return bounds;}
+ for(let i=0;i<3;i++){const b=measure(),size=b.getSize(new THREE.Vector3());if(b.isEmpty()||size.y<.000001)break;const k=Math.min(h/size.y,(u.isGiantBoss?8:3.2)/Math.max(size.x,size.z,.000001));fit.scale.multiplyScalar(k);if(Math.abs(k-1)<.005)break;}
+ const b=measure();if(!b.isEmpty()){const c=b.getCenter(new THREE.Vector3());fit.position.x-=c.x;fit.position.z-=c.z;fit.position.y-=b.min.y;}
+ groundAlphaWolf(m);u.wolfGroundTimer=(u.phase||0)%8*.04;
 }
 function spawnBearBoss178(){
  if(bearBoss||!bearTemplate)return;
- const m=new THREE.Group();m.position.set(42,surfaceY(42,142),142);m.rotation.y=BEAR_FORMATION.facing;m.userData={type:'bear',hp:2200,max:2200,cool:1.2,alive:true,isGiantBoss:true,home:m.position.clone(),returning:false,giantAttackPulse:0,giantAnimTime:0};bearBoss=m;scene.add(m);attachBear178(m);m.userData.healthBar=makeHealthBar(m,7.7,3.24);
+ const m=new THREE.Group();m.position.set(42,surfaceY(42,142),142);m.rotation.y=BEAR_FORMATION.facing;m.userData={type:'bear',hp:2200,max:2200,cool:1.2,alive:true,isGiantBoss:true,home:m.position.clone(),returning:false,giantAttackPulse:0,giantAnimTime:0};bearBoss=m;scene.add(m);attachBear178(m);m.userData.healthBar=makeHealthBar(m,5.0,3.24);
 }
 parseEmbeddedGLB('models/realistic_animated_bear_3d_model.glb',g=>{bearTemplate=g.scene;bearAnimations=g.animations||[];for(const m of mobs)if(m.userData.type==='bear'){attachBear178(m);m.userData.alive=true;}},e=>{console.error('Modelo de osos',e);msg('No se pudo cargar el modelo de osos');});
 function bossRef178(){return boss;}
@@ -757,7 +764,7 @@ function makeHealthBar(parent,y,width=1.35){
  redraw(1);return {group,sprite,texture,canvas,width,set: redraw};
 }
 const heroHealth={group:new THREE.Group(),set(){}};
-for(const m of mobs)m.userData.healthBar=makeHealthBar(m,m.userData.type==='bear'?2.4:m.userData.type==='wolf'?2.055:m.userData.type==='spirit'?2.35:2.05,1.15);
+for(const m of mobs)m.userData.healthBar=makeHealthBar(m,m.userData.type==='bear'?2.1:m.userData.type==='wolf'?2.055:m.userData.type==='spirit'?2.35:2.05,1.15);
 
 let move={x:0,y:0},stickActive=false,camYaw=0,camPitch=.22,camDistance=7.0,camDrag=false,lastX=0,lastY=0,lastTime=performance.now(),attackCD=0,specialCD=0;
 
