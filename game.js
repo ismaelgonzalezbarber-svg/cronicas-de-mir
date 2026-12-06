@@ -502,7 +502,7 @@ function playGolemAction(mob,state,force=false){
  const prev=actions[mob.userData.golemState];
  next.enabled=true;
  next.reset();
- next.setEffectiveTimeScale(key==='attack'?Math.max(1,next.getClip().duration/.4):1);
+ next.setEffectiveTimeScale(key==='attack'?Math.max(1,next.getClip().duration/.4):(mob.userData.type==='bear'&&key==='walk'?.65:1));
  next.setEffectiveWeight(1);
  if(key==='attack'||key==='damage'||key==='death'||key==='death_2'){
   next.setLoop(THREE.LoopOnce,1);
@@ -569,22 +569,46 @@ function patrolWolf170(m,dt){
 function returnEnemyHome(entity,dt,speed){const u=entity.userData,home=u.home;u.attackWindup=0;u.cool=0;const dx=home.x-entity.position.x,dz=home.z-entity.position.z,d=Math.hypot(dx,dz);if(d<=.08){entity.position.x=home.x;entity.position.z=home.z;entity.rotation.y=u.type==='bear'?BEAR_FORMATION.facing:ENEMY_FORMATION.facing;u.returning=false;return false;}const step=Math.min(d,speed*dt);entity.position.x+=dx/d*step;entity.position.z+=dz/d*step;entity.rotation.y=Math.atan2(dx,dz);return true;}
 loadGolemAssets();
 let boss=null,bossRespawnAt=0,bearBoss=null,bearBossRespawnAt=0,bearTemplate=null,bearAnimations=[];
+// Bear animation must be in-place: only the encounter AI moves its world position.
+function bearInPlace180(model,clips){
+ const roots=new Set(),bones=new Set();
+ model.traverse(o=>{if(o.isSkinnedMesh)for(const b of o.skeleton.bones)bones.add(b);});
+ for(const b of bones)if(!bones.has(b.parent)){for(let n=b;n;n=n.parent){roots.add(n);if(n===model)break;}}
+ roots.add(model);
+ const references=new Map();
+ return clips.map(original=>{
+  const clip=original.clone();
+  for(const track of clip.tracks){
+   if(!/\.position$/.test(track.name)||track.getValueSize()!==3)continue;
+   const parsed=THREE.PropertyBinding.parseTrackName(track.name);
+   const node=THREE.PropertyBinding.findNode(model,parsed.nodeName);
+   if(!node||!roots.has(node))continue;
+   const key=node.uuid;
+   if(!references.has(key))references.set(key,node.position.toArray());
+   const ref=references.get(key);
+   for(let i=0;i<track.values.length;i+=3){track.values[i]=ref[0];track.values[i+1]=ref[1];track.values[i+2]=ref[2];}
+  }
+  return clip;
+ });
+}
 function attachBear178(m){
  if(!bearTemplate||m.userData.wolfVisual||m.userData.giantModel)return;
  const u=m.userData,model=cloneRiggedModel(bearTemplate),visual=new THREE.Group();const fit=new THREE.Group();fit.add(model);visual.add(fit);m.add(visual);
  model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=!mobileQuality;o.frustumCulled=false;}});
- const mixer=new THREE.AnimationMixer(model),actions={},clips=bearAnimations;
- const mapping=wolfClips(clips);mapping.walk=clips.find(c=>/walk|run|trot|locomotion|moving/i.test(c.name))||mapping.walk;mapping.attack=clips.find(c=>/attack|bite|slash|pounce|swipe|maul/i.test(c.name))||mapping.attack;
- if(!mapping.idle)mapping.idle=clips.find(c=>/idle|rest/i.test(c.name))||clips[0];
+ const mixer=new THREE.AnimationMixer(model),actions={},clips=bearInPlace180(model,bearAnimations);
+ const mapping=wolfClips(clips);mapping.walk=clips.find(c=>/walk|trot/i.test(c.name))||clips.find(c=>/run|locomotion|moving/i.test(c.name))||mapping.walk;mapping.attack=clips.find(c=>/attack|bite|slash|pounce|swipe|maul/i.test(c.name))||mapping.attack;
+ if(!mapping.idle){const source=mapping.walk||clips[0];if(source){mapping.idle=source.clone();mapping.idle.name='BearIdlePose';for(const t of mapping.idle.tracks){const n=t.getValueSize();t.times=new Float32Array([0,1]);t.values=new Float32Array([...t.values.slice(0,n),...t.values.slice(0,n)]);}mapping.idle.duration=1;}}
  for(const [key,clip] of Object.entries(mapping))if(clip)actions[key]=mixer.clipAction(clip);
  if(u.isGiantBoss){u.giantModel=visual;u.giantMixer=mixer;u.giantActions=actions;actions.idle?.play();}else{u.wolfVisual=visual;u.golemMixer=mixer;u.golemActions=actions;u.golemLoaded=true;playGolemAction(m,'idle',true);}
  mixer.update(0);
  // The authored bear's skin uses different units from its bind-pose geometry.
  // Measure the evaluated skin in the holder frame, not the unanimated geometry bounds.
  const h=u.isGiantBoss?4.5:1.65;
- function measure(){m.updateMatrixWorld(true);const bounds=new THREE.Box3(),v=new THREE.Vector3(),inv=new THREE.Matrix4().copy(visual.matrixWorld).invert();model.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes.position)return;const pos=o.geometry.attributes.position;if(o.isSkinnedMesh)o.skeleton.update();const step=Math.max(1,Math.floor(pos.count/8000));for(let i=0;i<pos.count;i+=step){v.fromBufferAttribute(pos,i);if(o.isSkinnedMesh){if(o.boneTransform)o.boneTransform(i,v);else if(o.applyBoneTransform)o.applyBoneTransform(i,v);}v.applyMatrix4(o.matrixWorld).applyMatrix4(inv);if(Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.z))bounds.expandByPoint(v);}});return bounds;}
+ function measure(){m.updateMatrixWorld(true);const bounds=new THREE.Box3(),v=new THREE.Vector3(),inv=new THREE.Matrix4().copy(visual.matrixWorld).invert();model.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes.position)return;const pos=o.geometry.attributes.position;if(o.isSkinnedMesh)o.skeleton.update();const step=Math.max(1,Math.floor(pos.count/(u.bearCenter180?220:8000)));for(let i=0;i<pos.count;i+=step){v.fromBufferAttribute(pos,i);if(o.isSkinnedMesh){if(o.boneTransform)o.boneTransform(i,v);else if(o.applyBoneTransform)o.applyBoneTransform(i,v);}v.applyMatrix4(o.matrixWorld).applyMatrix4(inv);if(Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.z))bounds.expandByPoint(v);}});return bounds;}
  for(let i=0;i<3;i++){const b=measure(),size=b.getSize(new THREE.Vector3());if(b.isEmpty()||size.y<.000001)break;const k=Math.min(h/size.y,(u.isGiantBoss?8:3.2)/Math.max(size.x,size.z,.000001));fit.scale.multiplyScalar(k);if(Math.abs(k-1)<.005)break;}
  const b=measure();if(!b.isEmpty()){const c=b.getCenter(new THREE.Vector3());fit.position.x-=c.x;fit.position.z-=c.z;fit.position.y-=b.min.y;}
+ // Keep evaluated mesh centered even when locomotion is baked into a non-root joint.
+ u.bearCenter180=()=>{const b=measure();if(b.isEmpty())return;const c=b.getCenter(new THREE.Vector3());fit.position.x-=c.x;fit.position.z-=c.z;};
  groundAlphaWolf(m);u.wolfGroundTimer=(u.phase||0)%8*.04;
 }
 function spawnBearBoss178(){
@@ -1220,9 +1244,9 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
   if(d>=15&&m.userData.aggro170){m.userData.aggro170=false;m.userData.returning=true;playGolemAction(m,'walk',true);}if(d<15&&!m.userData.returning)m.userData.aggro170=true;
   let chasing=false;
   if(m.userData.returning){chasing=returnEnemyHome(m,dt,2.1);d=Infinity;}else if(!m.userData.aggro170){chasing=patrolWolf170(m,dt);}
-  if(d<15&&d>2.0){const v=new THREE.Vector3().subVectors(player.position,m.position).normalize();m.position.addScaledVector(v,1.2*dt);if(m.userData.type==='bear'){m.position.z=Math.max(m.userData.guardian?125:73,m.position.z);m.position.x=THREE.MathUtils.clamp(m.position.x,17,67);}else{m.position.x=Math.max(m.userData.guardian?125:73,m.position.x);m.position.z=THREE.MathUtils.clamp(m.position.z,-39,11);}chasing=true;m.rotation.y=Math.atan2(v.x,v.z);}
+  if(d<15&&d>2.0){const v=new THREE.Vector3().subVectors(player.position,m.position);v.y=0;v.normalize();m.position.addScaledVector(v,Math.min(1.2*dt,Math.max(0,d-2.0)));if(m.userData.type==='bear'){m.position.z=Math.max(m.userData.guardian?125:73,m.position.z);m.position.x=THREE.MathUtils.clamp(m.position.x,17,67);}else{m.position.x=Math.max(m.userData.guardian?125:73,m.position.x);m.position.z=THREE.MathUtils.clamp(m.position.z,-39,11);}chasing=true;m.rotation.y=Math.atan2(v.x,v.z);}
   if(m.userData.golemMixer&&(m.userData.type!=='bear'||m.position.distanceToSquared(player.position)<85*85)){
-   m.userData.golemMixer.update(dt);
+   m.userData.golemMixer.update(dt);m.userData.bearCenter180?.();
    if(m.userData.golemState==='attack'&&(!m.userData.golemActions.attack||!m.userData.golemActions.attack.isRunning()))playGolemAction(m,chasing?'walk':'idle',true);
    else if(m.userData.golemState!=='attack')playGolemAction(m,chasing?'walk':'idle');
   }
@@ -1267,12 +1291,12 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
    if(v.lengthSq()>.0001){
     v.normalize();
     boss.rotation.y=Math.atan2(v.x,v.z);
-    if(boss.userData.giantMoving){boss.position.addScaledVector(v,2.0*dt);if(boss.userData.type==='bear'){boss.position.z=Math.max(134,boss.position.z);boss.position.x=THREE.MathUtils.clamp(boss.position.x,27,57);}else{boss.position.x=Math.max(134,boss.position.x);boss.position.z=THREE.MathUtils.clamp(boss.position.z,-29,1);}}
+    if(boss.userData.giantMoving){boss.position.addScaledVector(v,boss.userData.type==='bear'?Math.min(2.0*dt,Math.max(0,d-3.35)):2.0*dt);if(boss.userData.type==='bear'){boss.position.z=Math.max(134,boss.position.z);boss.position.x=THREE.MathUtils.clamp(boss.position.x,27,57);}else{boss.position.x=Math.max(134,boss.position.x);boss.position.z=THREE.MathUtils.clamp(boss.position.z,-29,1);}}
    }
   }
   if(boss.userData.giantModel&&(boss.userData.type!=='bear'||boss.position.distanceToSquared(player.position)<85*85)){
    const mixer=boss.userData.giantMixer,actions=boss.userData.giantActions||{};
-   if(mixer)mixer.update(dt);
+   if(mixer)mixer.update(dt);boss.userData.bearCenter180?.();
    boss.userData.wolfGroundTimer=(boss.userData.wolfGroundTimer||0)-dt;
    if(boss.userData.wolfGroundTimer<=0){groundAlphaWolf(boss);boss.userData.wolfGroundTimer=.10;}
    boss.userData.giantAttackPulse=Math.max(0,(boss.userData.giantAttackPulse||0)-dt);
@@ -1286,7 +1310,7 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
     const previous=actions[boss.userData.giantAnimState];
     const next=actions[state];
     next.reset();next.enabled=true;
-    next.setEffectiveTimeScale(state==='walk'?1.0:(state==='attack'?.78:1));
+    next.setEffectiveTimeScale(state==='walk'?(boss.userData.type==='bear'?.65:1.0):(state==='attack'?.78:1));
     next.setEffectiveWeight(state==='attack'?.68:1);
     next.setLoop(state==='attack'||state==='hit'?THREE.LoopOnce:THREE.LoopRepeat,state==='attack'||state==='hit'?1:Infinity);
     next.clampWhenFinished=state==='attack'||state==='hit';
