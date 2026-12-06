@@ -14,7 +14,7 @@
 
 
 
-<link rel="stylesheet" href="style.css?v=167">
+<link rel="stylesheet" href="style.css?v=174">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -30,8 +30,8 @@
 <div id="loading"><div class="card"><h2>CRÓNICAS DE MIR · MUNDO 3D</h2><p id="loadText">Preparando el escenario tridimensional…</p><p>Esta versión necesita conexión a internet para cargar el motor gráfico 3D.</p></div></div>
 <div id="hud">
  <img id="heroPortrait" alt="Retrato del personaje"><div id="stats" class="panel"><strong>CRÓNICAS DE MIR · MUNDO 3D</strong> <span id="level">Nv. 1</span><div id="className">Guerrero</div>
- <div id="hpText">PV 125 / 125</div><div class="bar"><div id="hp" class="fill"></div></div><div id="mpText">Energía 45 / 45</div><div class="bar"><div id="mp" class="fill mana"></div></div><div id="xpText">EXP 0 / 100</div><div class="bar"><div id="xp" class="fill xp"></div></div>
- <div class="bar energy76" title="Energía"><div id="energy76" class="fill"></div></div><div>🪙 <b id="gold">0</b>　🧪 <b id="pots">3</b>　⚔ <b id="power">23</b></div></div>
+ <div id="hpText">PV 125 / 125</div><div class="bar"><div id="hp" class="fill"></div><span class="barValue174" id="hpValue174"></span></div><div id="mpText">Energía 45 / 45</div><div class="bar"><div id="mp" class="fill mana"></div><span class="barValue174" id="mpValue174"></span></div><div id="xpText">EXP 0 / 100</div><div class="bar"><div id="xp" class="fill xp"></div><span class="barValue174" id="xpValue174"></span></div>
+ <div class="bar energy76" title="Energía"><div id="energy76" class="fill"></div><span class="barValue174" id="energy76Value174"></span></div><div>🪙 <b id="gold">0</b>　🧪 <b id="pots">3</b>　⚔ <b id="power">23</b></div></div>
  <div id="actions"><button id="smithInteract" onclick="interactSmith()" style="display:none">HABLAR CON EL HERRERO · E</button><button id="talk72" onclick="talk72()" style="display:none">HABLAR · E</button><button id="menuToggle167" aria-label="Abrir menú" aria-expanded="false" onclick="const m=document.getElementById('menu167');m.hidden=!m.hidden;this.setAttribute('aria-expanded',String(!m.hidden))"><span></span><span></span><span></span></button><div id="menu167" hidden><button onclick="openPanel('hero')">Héroe</button><button onclick="openPanel('bag')">Bolsa</button><button onclick="openPanel('map')">Mapa</button><button onclick="openPanel('smith')">Forja</button></div></div>
  <div id="bossbar" class="panel"><b id="bossname">ALFA DE LOS LOBOS MÁGICOS</b><div class="bar"><div id="bosshp" class="fill" style="background:#a34bc0"></div></div></div>
  <div id="quest" class="panel"><b>📜 ENCARGO</b><br><span id="questText">Derrota 4 criaturas sombrías (0/4)</span></div>
@@ -52,5 +52,5 @@
 <script src="character.js?v=119"></script>
 <script src="female-warrior.js?v=138"></script>
 <script src="character-creator.js?v=134"></script>
-<script src="modular-avatar.js?v=154"></script><script src="game.js?v=173"></script>
+<script src="modular-avatar.js?v=154"></script><script src="game.js?v=174"></script>
 </body></html>
