@@ -538,7 +538,7 @@ function attachGiantBossModel(group){
 
 function safeVillage(x,z){return x>-53&&x<24&&z>-38&&z<24;}
 // Reusable encounter formation: six five-member packs along the road, two forward guards, one alpha.
-const ENEMY_FORMATION={packCenters:[[79,-16],[91,-10],[103,-18],[115,-12]],packSize:5,packRadius:3.4,boss:[142,-14],guardianOffsets:[[-10,-4],[-10,4]],facing:-Math.PI/2};
+const ENEMY_FORMATION={packCenters:[[79,-20],[79,-8],[91,-20],[91,-8],[103,-20],[103,-8],[115,-20],[115,-8]],packSize:3,packRadius:2.1,boss:[142,-14],guardianOffsets:[[-10,-4],[-10,4]],facing:-Math.PI/2};
 function encounterSpawns(f){const out=[];for(const [x,z] of f.packCenters)for(let i=0;i<f.packSize;i++){const a=i*Math.PI*2/f.packSize;out.push({x:x+Math.cos(a)*f.packRadius,z:z+Math.sin(a)*f.packRadius,guardian:false});}for(const [dx,dz] of f.guardianOffsets)out.push({x:f.boss[0]+dx,z:f.boss[1]+dz,guardian:true});return out;}
 let mobs=[];for(const [i,spawn] of encounterSpawns(ENEMY_FORMATION).entries()){const obj=new THREE.Group();obj.position.set(spawn.x,0,spawn.z);obj.rotation.y=ENEMY_FORMATION.facing;obj.userData={type:'wolf',hp:85,max:85,alive:true,cool:0,phase:i,home:obj.position.clone(),guardian:spawn.guardian,golemLoaded:false,returning:false};scene.add(obj);mobs.push(obj);}
 function returnEnemyHome(entity,dt,speed){const u=entity.userData,home=u.home;u.attackWindup=0;u.cool=0;const dx=home.x-entity.position.x,dz=home.z-entity.position.z,d=Math.hypot(dx,dz);if(d<=.08){entity.position.x=home.x;entity.position.z=home.z;entity.rotation.y=ENEMY_FORMATION.facing;u.returning=false;return false;}const step=Math.min(d,speed*dt);entity.position.x+=dx/d*step;entity.position.z+=dz/d*step;entity.rotation.y=Math.atan2(dx,dz);return true;}
