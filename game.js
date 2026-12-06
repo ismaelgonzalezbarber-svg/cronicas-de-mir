@@ -456,9 +456,9 @@ function loadGolemAssets(){
   // Sustituye los gólems grises por el nuevo monstruo rigged con animaciones.
   for(const mob of mobs){
    const model=cloneRiggedModel(lowGolemTemplate);
-   const visual=new THREE.Group();visual.add(fitWolf(model,1.25));
+   const visual=new THREE.Group();visual.add(fitWolf(model,1.375));
    mob.add(visual);mob.userData.wolfVisual=visual;
-   if(mob.userData.healthBar)mob.userData.healthBar.group.position.y=1.65;
+   if(mob.userData.healthBar)mob.userData.healthBar.group.position.y=1.78;
    model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=false;}});
    mob.userData.golemLoaded=true;
    mob.userData.golemMixer=new THREE.AnimationMixer(model);
@@ -497,23 +497,37 @@ function playGolemAction(mob,state,force=false){
  if(prev&&prev!==next)next.crossFadeFrom(prev,.12,false);
  mob.userData.golemState=key;
 }
+function groundAlphaWolf(group){
+ const visual=group.userData.giantModel;if(!visual)return;
+ visual.position.y=0;group.updateMatrixWorld(true);
+ let minY=Infinity;const v=new THREE.Vector3();
+ visual.traverse(o=>{
+  if(!o.isMesh||!o.geometry?.attributes.position)return;
+  const pos=o.geometry.attributes.position;
+  if(o.isSkinnedMesh){o.skeleton.update();const step=Math.max(1,Math.floor(pos.count/1800));for(let i=0;i<pos.count;i+=step){v.fromBufferAttribute(pos,i);if(o.boneTransform)o.boneTransform(i,v);else if(o.applyBoneTransform)o.applyBoneTransform(i,v);v.applyMatrix4(o.matrixWorld);minY=Math.min(minY,v.y);}}
+  else{if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const b=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);minY=Math.min(minY,b.min.y);}
+ });
+ if(Number.isFinite(minY))visual.position.y=group.position.y-minY-.035;
+}
 function attachGiantBossModel(group){
  if(!giantGolemTemplate||group.userData.giantModel)return;
  const model=cloneRiggedModel(giantGolemTemplate);
- const bossVisual=new THREE.Group();bossVisual.add(fitWolf(model,3.4));
+ const bossVisual=new THREE.Group();bossVisual.add(fitWolf(model,4.08));
  // Corrección de orientación del GLB: el frente quedaba invertido al combinarse con el giro de persecución del jefe.
- model.rotation.y=0; // El nuevo GLB ya tiene orientación frontal; no aplicar el giro del modelo antiguo.
+ // Preserve the GLB authored root transform; normal wolves use the same orientation.
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
  group.add(bossVisual);
  group.userData.giantModel=bossVisual;
- group.userData.giantBaseY=model.position.y;
+ group.userData.giantBaseY=bossVisual.position.y;
+ group.userData.wolfGroundTimer=0;
  group.userData.giantAnimTime=0;
  group.userData.giantAttackPulse=0;
  group.userData.giantMixer=new THREE.AnimationMixer(model);
  group.userData.giantActions={};
  for(const [key,clip] of Object.entries(wolfClips(giantGolemAnimations)))if(clip)group.userData.giantActions[key]=group.userData.giantMixer.clipAction(clip);
  const idle=group.userData.giantActions.idle;
- if(idle){idle.setLoop(THREE.LoopRepeat,Infinity);idle.play();}
+ if(idle){idle.setLoop(THREE.LoopRepeat,Infinity);idle.play();group.userData.giantMixer.update(0);}
+ groundAlphaWolf(group);
 }
 
 function safeVillage(x,z){return x>-53&&x<24&&z>-38&&z<24;}
@@ -527,7 +541,7 @@ function spawnBoss(){
  boss.userData={hp:1800,max:1800,cool:1.2,alive:true,isGiantBoss:true,giantAttackPulse:0,giantAnimTime:0};
  scene.add(boss);
  if(giantGolemTemplate)attachGiantBossModel(boss);
- boss.userData.healthBar=makeHealthBar(boss,3.85,2.35);
+ boss.userData.healthBar=makeHealthBar(boss,4.55,2.7);
  document.getElementById('bossbar').style.display='none';
  document.getElementById('bossname').textContent='ALFA DE LOS LOBOS MÁGICOS';
 }
@@ -718,7 +732,7 @@ function makeHealthBar(parent,y,width=1.35){
  };
 }
 const heroHealth={group:new THREE.Group(),set(){}};
-for(const m of mobs)m.userData.healthBar=makeHealthBar(m,m.userData.type==='wolf'?1.65:m.userData.type==='spirit'?2.35:2.05,1.15);
+for(const m of mobs)m.userData.healthBar=makeHealthBar(m,m.userData.type==='wolf'?1.78:m.userData.type==='spirit'?2.35:2.05,1.15);
 
 let move={x:0,y:0},stickActive=false,camYaw=0,camPitch=.22,camDistance=7.0,camDrag=false,lastX=0,lastY=0,lastTime=performance.now(),attackCD=0,specialCD=0;
 
@@ -1210,6 +1224,8 @@ function update(dt){tickSkills76(dt);updateVillagers72(dt);mapTick71+=dt;if(mapT
   if(boss.userData.giantModel){
    const mixer=boss.userData.giantMixer,actions=boss.userData.giantActions||{};
    if(mixer)mixer.update(dt);
+   boss.userData.wolfGroundTimer=(boss.userData.wolfGroundTimer||0)-dt;
+   if(boss.userData.wolfGroundTimer<=0){groundAlphaWolf(boss);boss.userData.wolfGroundTimer=.10;}
    boss.userData.giantAttackPulse=Math.max(0,(boss.userData.giantAttackPulse||0)-dt);
    const moving=!!boss.userData.giantMoving;
    // Mantener el clip completo de ataque: antes se interrumpía al terminar el breve wind-up.
