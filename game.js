@@ -63,7 +63,7 @@ renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmic
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb7c0);scene.fog=new THREE.Fog(0x9bb7c0,65,195);
 const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,220);
 const hemi=new THREE.HemisphereLight(0xdcecff,0x40513a,1.18);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffe7c4,1.48);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=3.5;sun.shadow.bias=-0.00015;sun.shadow.normalBias=.025;sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe7c4,1.48);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=4.5;sun.shadow.bias=-0.00015;sun.shadow.normalBias=.025;sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
 function makeSurfaceTexture(base,seed=1,scale=1){
  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
  x.fillStyle=base;x.fillRect(0,0,256,256);
@@ -1383,7 +1383,10 @@ function installForest(encoded,kind){parseEmbeddedGLB(encoded,g=>{
  for(const [mat,geos] of buckets){const count=geos.reduce((n,g)=>n+g.attributes.position.count,0);const pos=new Float32Array(count*3),nor=new Float32Array(count*3),uv=new Float32Array(count*2);let off=0;
  for(const geo of geos){const a=geo.attributes.position,b=geo.attributes.normal,c=geo.attributes.uv;for(let i=0;i<a.count;i++){const j=off+i;pos.set([(a.getX(i)-center.x)/size.y,(a.getY(i)-bounds.min.y)/size.y,(a.getZ(i)-center.z)/size.y],j*3);nor.set([b.getX(i),b.getY(i),b.getZ(i)],j*3);if(c)uv.set([c.getX(i),c.getY(i)],j*2);}off+=a.count;geo.dispose();}
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.computeBoundingSphere();
- const mesh=new THREE.InstancedMesh(geo,windMaterial162(mat,.022),sites.length);const dummy=new THREE.Object3D();sites.forEach((v,i)=>{dummy.position.set(v.x,surfaceY(v.x,v.z)-(kind===0?1.7:.2),v.z);dummy.rotation.y=i*2.399;dummy.scale.setScalar(v.s*(kind===0?7.2:10.0));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=!mobileQuality;mesh.receiveShadow=!mobileQuality;group.add(mesh);
+ const foliageMat=windMaterial162(mat,.022);const mesh=new THREE.InstancedMesh(geo,foliageMat,sites.length);
+ // Alpha-masked leaf cards must cast leaf silhouettes, never solid rectangular cards.
+ if(mat.alphaTest>0||mat.transparent||mat.alphaMap){const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:mat.map,alphaMap:mat.alphaMap,alphaTest:Math.max(mat.alphaTest||0,.45),side:THREE.DoubleSide});mesh.customDepthMaterial=windMaterial162(depth,.022);}
+ const dummy=new THREE.Object3D();sites.forEach((v,i)=>{dummy.position.set(v.x,surfaceY(v.x,v.z)-(kind===0?1.7:.2),v.z);dummy.rotation.y=i*2.399;dummy.scale.setScalar(v.s*(kind===0?7.2:10.0));dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.castShadow=!mobileQuality;mesh.receiveShadow=!mobileQuality;group.add(mesh);
  }if(!group.children.length)throw Error('Árbol sin mallas');scene.add(group);sites.forEach(v=>scene.remove(v.g));
  }catch(e){console.warn('Bosque: se mantienen árboles provisionales',e);}
  },e=>console.warn('No se pudo cargar árbol',e));}
@@ -1445,17 +1448,17 @@ installForest("models/model-35.glb",1);
  const material=ground.material,loader=new THREE.TextureLoader();
  const repeat=95; // approximately four world units per tile
  function loadGrass(suffix,field,srgb){
-  loader.load('textures/cesped/forest_leaves_02_'+suffix+'_2k.jpg',tex=>{
+  loader.load('textures/cesped/grass_ground_'+suffix+'_2k.jpg',tex=>{
    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
    tex.repeat.set(repeat,repeat);
    tex.anisotropy=Math.min(mobileQuality?4:8,renderer.capabilities.getMaxAnisotropy());
-   if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setHex(0xffffff);}
+   if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setHex(0xe1f0ce);}
    material[field]=tex;material.needsUpdate=true;
-  },undefined,()=>console.warn('Forest Leaves texture unavailable:',suffix));
+  },undefined,()=>console.warn('Grass Ground texture unavailable:',suffix));
  }
  material.bumpMap=null;material.roughness=1;
  material.normalScale.set(mobileQuality?.4:.65,mobileQuality?.4:.65);
- loadGrass('diffuse','map',true);
+ loadGrass('diff','map',true);
  loadGrass('nor_gl','normalMap',false);
  loadGrass('rough','roughnessMap',false);
  }
