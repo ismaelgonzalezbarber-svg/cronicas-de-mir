@@ -466,9 +466,9 @@ function loadGolemAssets(){
   // Sustituye los gólems grises por el nuevo monstruo rigged con animaciones.
   for(const mob of mobs){
    const model=cloneRiggedModel(lowGolemTemplate);
-   const visual=new THREE.Group();visual.add(fitWolf(model,1.375));
+   const visual=new THREE.Group();visual.add(fitWolf(model,1.65));
    mob.add(visual);mob.userData.wolfVisual=visual;
-   if(mob.userData.healthBar)mob.userData.healthBar.group.position.y=1.78;
+   if(mob.userData.healthBar)mob.userData.healthBar.group.position.y=2.055;
    model.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.receiveShadow=!mobileQuality;}});
    mob.userData.golemLoaded=true;
    mob.userData.golemMixer=new THREE.AnimationMixer(model);
@@ -522,7 +522,7 @@ function groundAlphaWolf(group){
 function attachGiantBossModel(group){
  if(!giantGolemTemplate||group.userData.giantModel)return;
  const model=cloneRiggedModel(giantGolemTemplate);
- const bossVisual=new THREE.Group();bossVisual.add(fitWolf(model,4.896));
+ const bossVisual=new THREE.Group();bossVisual.add(fitWolf(model,6.8544));
  // Corrección de orientación del GLB: el frente quedaba invertido al combinarse con el giro de persecución del jefe.
  // Preserve the GLB authored root transform; normal wolves use the same orientation.
  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
@@ -566,7 +566,7 @@ function spawnBoss(){
  boss.userData={hp:1800,max:1800,cool:1.2,alive:true,isGiantBoss:true,home:boss.position.clone(),returning:false,giantAttackPulse:0,giantAnimTime:0};
  scene.add(boss);
  if(giantGolemTemplate)attachGiantBossModel(boss);
- boss.userData.healthBar=makeHealthBar(boss,5.37,3.24);
+ boss.userData.healthBar=makeHealthBar(boss,7.33,3.24);
  document.getElementById('bossbar').style.display='none';
  document.getElementById('bossname').textContent='ALFA DE LOS LOBOS MÁGICOS';
 }
@@ -723,14 +723,14 @@ function makeHealthBar(parent,y,width=1.35){
  const labelWidth=parent.userData.isGiantBoss?3.7:2.25;sprite.scale.set(labelWidth,labelWidth*112/512,1);sprite.renderOrder=30;group.add(sprite);
  const name=parent.userData.isGiantBoss?'Lobo Alfa de Nivel 7':'Lobo Mágico de Nivel 5';
  let previous='';
- function redraw(value,show=false){const max=parent.userData.max||1,hp=Math.max(0,Math.ceil(value*max)),key=hp+'/'+max+'/'+show;if(key===previous)return;previous=key;
+ function redraw(value,show=false){group.visible=show;if(!show)return;const max=parent.userData.max||1,hp=Math.max(0,Math.ceil(value*max)),key=hp+'/'+max+'/'+show;if(key===previous)return;previous=key;
  ctx.clearRect(0,0,512,112);ctx.textAlign='center';ctx.font='bold 33px sans-serif';ctx.lineWidth=6;ctx.strokeStyle='#151515';ctx.strokeText(name,256,40);ctx.fillStyle='#fff';ctx.fillText(name,256,40);
  if(show){ctx.fillStyle='#17191c';ctx.fillRect(95,55,322,35);ctx.fillStyle='#b52b32';ctx.fillRect(98,58,316*THREE.MathUtils.clamp(value,0,1),29);ctx.strokeStyle='#b8b5af';ctx.lineWidth=2;ctx.strokeRect(95,55,322,35);ctx.font='bold 26px sans-serif';ctx.lineWidth=4;ctx.strokeStyle='#171717';ctx.strokeText(hp+'/'+max,256,81);ctx.fillStyle='#fff';ctx.fillText(hp+'/'+max,256,81);}
  texture.needsUpdate=true;}
  redraw(1);return {group,sprite,texture,canvas,width,set: redraw};
 }
 const heroHealth={group:new THREE.Group(),set(){}};
-for(const m of mobs)m.userData.healthBar=makeHealthBar(m,m.userData.type==='wolf'?1.78:m.userData.type==='spirit'?2.35:2.05,1.15);
+for(const m of mobs)m.userData.healthBar=makeHealthBar(m,m.userData.type==='wolf'?2.055:m.userData.type==='spirit'?2.35:2.05,1.15);
 
 let move={x:0,y:0},stickActive=false,camYaw=0,camPitch=.22,camDistance=7.0,camDrag=false,lastX=0,lastY=0,lastTime=performance.now(),attackCD=0,specialCD=0;
 
