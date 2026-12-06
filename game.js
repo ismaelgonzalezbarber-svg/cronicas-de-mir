@@ -128,9 +128,9 @@ const pathCurve={getPoints(n){return villageRoads98.flatMap(([x,z,u,v])=>Array.f
 function roadMaterial111(folder,stem,fallback,tint,normalStrength){
  const material=new THREE.MeshStandardMaterial({color:tint,map:fallback,roughness:1,metalness:0,side:THREE.DoubleSide,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
  const loader=new THREE.TextureLoader();
- const loadMap=(suffix,field,srgb)=>loader.load('textures/'+folder+'/'+stem+'_'+suffix+'_2k.jpg',tex=>{
+ const loadMap=(suffix,field,srgb)=>loader.load('textures/'+folder+'/'+(folder==='arena'?'Ground102_2K-JPG_'+({diff:'Color',nor_gl:'NormalGL',rough:'Roughness'}[suffix])+'.jpg':stem+'_'+suffix+'_2k.jpg'),tex=>{
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=Math.min(mobileQuality?4:8,renderer.capabilities.getMaxAnisotropy());
-  if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setHex(0xffffff);if(folder==='arena'){const canvas=document.createElement('canvas');canvas.width=tex.image.width;canvas.height=tex.image.height;const ctx=canvas.getContext('2d');ctx.filter='brightness(1.32) contrast(0.86) saturate(0.72)';ctx.drawImage(tex.image,0,0);tex.image=canvas;tex.needsUpdate=true;}}
+  if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setHex(0xffffff);}
   material[field]=tex;material.needsUpdate=true;
  },undefined,()=>console.warn('Road texture unavailable:',folder,suffix));
  loadMap('diff','map',true);loadMap('nor_gl','normalMap',false);loadMap('rough','roughnessMap',false);
@@ -141,7 +141,7 @@ function roadMaterial111(folder,stem,fallback,tint,normalStrength){
  };
  return material;
 }
-const dirtRoad111=roadMaterial111('arena','stony_dirt_path',dirtTex,0xc9b28e,.42);
+const dirtRoad111=roadMaterial111('arena','Ground102',dirtTex,0xc9b28e,.42);
 const stoneRoad111=roadMaterial111('piedra','grassy_cobblestone',stoneTex,0xffffff,.85);
 const roadSegments111=[...villageRoads98.slice(0,4).map(r=>[...r,true]),[0,-14,24,-14,true],[24,-14,78,-14,false]];
 function roadDistance111(x,z,r){
@@ -165,7 +165,7 @@ function villageStone164(x,z){
  for(let j=0;j<p.count;j++){
   const x=cx+p.getX(j),z=cz-p.getY(j);
   p.setZ(j,landHeight(x,z));uv.setXY(j,x/2.8,-z/2.8);
-  edges.push(villageStone164(x,z));
+  const gateBlend=THREE.MathUtils.smoothstep(x,21.5,24)*(1-THREE.MathUtils.smoothstep(Math.abs(z+14),1.2,2.05));edges.push(villageStone164(x,z)*(1-gateBlend));
  }
  geo.setAttribute('roadEdge111',new THREE.Float32BufferAttribute(edges,1));geo.computeVertexNormals();
  const pavement=new THREE.Mesh(geo,stoneRoad111);pavement.rotation.x=-Math.PI/2;pavement.position.set(cx,.045,cz);pavement.receiveShadow=true;pavement.renderOrder=3;scene.add(pavement);
@@ -173,7 +173,7 @@ function villageStone164(x,z){
 for(const [x,z,u,v,stone] of roadSegments111){
  if(stone)continue;
  const len=Math.hypot(u-x,v-z),horizontal=z===v,half=2.05;
- const minX=Math.min(x,u)-(horizontal?(x===24||u===24?0:half):half),maxX=Math.max(x,u)+(horizontal?(x===24||u===24?0:half):half);
+ const minX=Math.min(x,u)-(x===24?2.5:horizontal?(x===24||u===24?0:half):half),maxX=Math.max(x,u)+(horizontal?(x===24||u===24?0:half):half);
  const minZ=Math.min(z,v)-half,maxZ=Math.max(z,v)+half;
  const w=maxX-minX,h=maxZ-minZ,cx=(minX+maxX)/2,cz=(minZ+maxZ)/2;
  const geo=new THREE.PlaneGeometry(w,h,Math.ceil(w*4),Math.ceil(h*4));
@@ -181,10 +181,10 @@ for(const [x,z,u,v,stone] of roadSegments111){
  for(let j=0;j<p.count;j++){
   const wx=cx+p.getX(j),wz=cz-p.getY(j);
   p.setZ(j,landHeight(wx,wz));
-  uv.setXY(j,wx/(stone?2.8:2.8),-wz/(stone?2.8:3.5));
+  uv.setXY(j,wx/2.8,-wz/2.8);
   const dist=Math.min(...roadSegments111.map(r=>roadDistance111(wx,wz,r)));
   const noise=.10*Math.sin(wx*3.1+wz*2.7)*Math.sin(wx*1.7-wz*4.1);
-  const fade=stone?1:1-THREE.MathUtils.smoothstep(wx+noise*8,60,78);edges.push(THREE.MathUtils.clamp((half-dist+noise)/.85,0,1)*fade);
+  const fade=stone?1:1-THREE.MathUtils.smoothstep(wx+noise*8,60,78);edges.push(THREE.MathUtils.clamp((half-dist+noise)/.85,0,1)*fade*THREE.MathUtils.smoothstep(wx,21.5,24));
  }
  geo.setAttribute('roadEdge111',new THREE.Float32BufferAttribute(edges,1));geo.computeVertexNormals();
  const road=new THREE.Mesh(geo,stone?stoneRoad111:dirtRoad111);road.rotation.x=-Math.PI/2;road.position.set(cx,.045,cz);road.receiveShadow=true;road.renderOrder=-5;scene.add(road);
