@@ -139,7 +139,30 @@ function roadDistance111(x,z,r){
  const [a,b,c,d]=r,dx=c-a,dz=d-b,t=THREE.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz),0,1);
  return Math.hypot(x-a-t*dx,z-b-t*dz);
 }
+// Village paving uses the original cobblestone texture; two organic grass islands remain.
+function villageInside164(x,z){return x>=-53&&x<=24&&z>=-38&&z<=24;}
+function villageStone164(x,z){
+ if(!villageInside164(x,z))return 0;
+ const noise=.13*Math.sin(x*2.1+z*.8)*Math.cos(z*1.7);
+ const treeRadius=Math.hypot((x+11.5)/8,(z+14)/7);
+ const treeMask=THREE.MathUtils.smoothstep(treeRadius+noise*.15,.91,1.08);
+ const lakeMask=THREE.MathUtils.smoothstep(lakeDistance(x,z)+noise,3.5,4.5);
+ return Math.min(treeMask,lakeMask);
+}
+{
+ const w=77,h=62,cx=-14.5,cz=-7;
+ const geo=new THREE.PlaneGeometry(w,h,Math.ceil(w*3),Math.ceil(h*3));
+ const p=geo.attributes.position,uv=geo.attributes.uv,edges=[];
+ for(let j=0;j<p.count;j++){
+  const x=cx+p.getX(j),z=cz-p.getY(j);
+  p.setZ(j,landHeight(x,z));uv.setXY(j,x/2.8,-z/2.8);
+  edges.push(villageStone164(x,z));
+ }
+ geo.setAttribute('roadEdge111',new THREE.Float32BufferAttribute(edges,1));geo.computeVertexNormals();
+ const pavement=new THREE.Mesh(geo,stoneRoad111);pavement.rotation.x=-Math.PI/2;pavement.position.set(cx,.045,cz);pavement.receiveShadow=true;pavement.renderOrder=3;scene.add(pavement);
+}
 for(const [x,z,u,v,stone] of roadSegments111){
+ if(stone)continue;
  const len=Math.hypot(u-x,v-z),horizontal=z===v,half=2.05;
  const minX=Math.min(x,u)-(horizontal?(x===24||u===24?0:half):half),maxX=Math.max(x,u)+(horizontal?(x===24||u===24?0:half):half);
  const minZ=Math.min(z,v)-half,maxZ=Math.max(z,v)+half;
@@ -1028,7 +1051,7 @@ function updateVillagers72(dt){near72=null;let best=3.8;for(const v of villagers
 
 let mapBase71=null;
 function drawMap71(){const c=document.getElementById('worldMap71');if(!c)return;const ctx=c.getContext('2d'),N=540,k=N/260,X=x=>(x+95)*k,Z=z=>(z+130)*k;
-if(!mapBase71){mapBase71=document.createElement('canvas');mapBase71.width=mapBase71.height=N;const b=mapBase71.getContext('2d');for(let j=0;j<N;j+=3)for(let i=0;i<N;i+=3){const x=i/k-95,z=j/k-130,h=landHeight(x,z),r=rockMask68(x,z),shade=Math.max(-20,Math.min(25,(landHeight(x-1,z-1)-h)*12));b.fillStyle=lakeDistance(x,z)<0?'#377d8c':`rgb(${Math.round(65+75*r+shade)},${Math.round(112-15*r+shade)},${Math.round(53+40*r+shade)})`;b.fillRect(i,j,3,3);}b.strokeStyle='#c9ac79';b.lineWidth=9;for(const [x,z,u,v] of villageRoads98){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}for(const t of forestSites){b.fillStyle=t===forestSites[0]?'#e98a36':'#d99ab9';b.beginPath();b.arc(X(t.x),Z(t.z),4,0,Math.PI*2);b.fill();}b.strokeStyle='#d5c7aa';b.lineWidth=4;for(const [x,z,u,v] of villageWalls71){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}}
+if(!mapBase71){mapBase71=document.createElement('canvas');mapBase71.width=mapBase71.height=N;const b=mapBase71.getContext('2d');for(let j=0;j<N;j+=3)for(let i=0;i<N;i+=3){const x=i/k-95,z=j/k-130,h=landHeight(x,z),r=rockMask68(x,z),shade=Math.max(-20,Math.min(25,(landHeight(x-1,z-1)-h)*12));b.fillStyle=lakeDistance(x,z)<0?'#377d8c':`rgb(${Math.round(65+75*r+shade)},${Math.round(112-15*r+shade)},${Math.round(53+40*r+shade)})`;if(villageStone164(x,z)>.5)b.fillStyle='#a89b82';b.fillRect(i,j,3,3);}b.strokeStyle='#c9ac79';b.lineWidth=9;for(const [x,z,u,v] of [[24,-14,78,-14]]){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}for(const t of forestSites){b.fillStyle=t===forestSites[0]?'#e98a36':'#d99ab9';b.beginPath();b.arc(X(t.x),Z(t.z),4,0,Math.PI*2);b.fill();}b.strokeStyle='#d5c7aa';b.lineWidth=4;for(const [x,z,u,v] of villageWalls71){b.beginPath();b.moveTo(X(x),Z(z));b.lineTo(X(u),Z(v));b.stroke();}}
 ctx.drawImage(mapBase71,0,0);function mark(x,z,color,label){ctx.fillStyle=color;ctx.beginPath();ctx.arc(X(x),Z(z),5,0,Math.PI*2);ctx.fill();if(label){ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.strokeStyle='#15211b';ctx.lineWidth=3;ctx.strokeText(label,X(x),Z(z)-9);ctx.fillStyle='#fff4d7';ctx.fillText(label,X(x),Z(z)-9);}}
 mark(-11,12,'#e8c184','Casa oriental');mark(-38,-12,'#e8c184','Molino');mark(-38,-12,'#8de1ed','Lago');mark(npc.position.x,npc.position.z,'#e8c184','Herrería');mark(132,-14,'#c7a2ef','Zona del jefe');for(const m of mobs)if(m.userData.alive)mark(m.position.x,m.position.z,'#e77962','');mark(boss?boss.position.x:ENEMY_FORMATION.boss[0],boss?boss.position.z:-14,'#c54b8d',boss?'Jefe':'Zona del jefe');for(const v of villagers72)mark(v.g.position.x,v.g.position.z,'#72d9c0',v.walking?'':v.role);mark(player.position.x,player.position.z,'#fff','TÚ');ctx.fillStyle='#fff';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('N ↑',N-25,22);}
 
@@ -1354,12 +1377,28 @@ installForest("models/model-35.glb",1);
    centers.push([-46,-31],[-35,-32],[-28,-32],[-12,-34],[5,-34],[20,-34],[-46,17],[-36,17],[-24,19],[0,19],[12,19],[20,12],[19,1],[-7,-14],[-16,-14],[-31,-1],[-47,-2]);
    for(const [cx,cz] of centers){for(let i=0;i<(mobileQuality?15:30);i++){
     const x=cx+(rnd()-.5)*9,z=cz+(rnd()-.5)*9;
+    if(villageInside164(x,z)&&villageStone164(x,z)>.05)continue;
     if((x> -55&&x<26&&z> -40&&z<26&&(x< -51||x>22||z< -36||z>22))||(Math.hypot(x-11,z+8)<4)||(Math.hypot(x-14,z+20)<4)||(Math.hypot(x+17,z+26)<4)||(Math.hypot(x+5,z+29)<4)||(x>-32&&x< -6&&z>3&&z<22)||(x>-25&&x<22&&z>-37&&z< -25)||(x>0&&x<10&&z>-8&&z<3)||Math.hypot(x+11.5,z+14)<4||lakeDistance(x,z)<2.5||surfaceY(x,z)>9||roadSamples.some(p=>Math.hypot(p.x-x,p.z-z)<4))continue;
     if(x>70&&z>-40&&z<14&&(Math.abs(z+14)<5||ENEMY_FORMATION.packCenters.some(([px,pz])=>Math.hypot(x-px,z-pz)<5.8)||Math.hypot(x-142,z+14)<9||Math.hypot(x-132,z+14)<6))continue;
     if(worldColliders.some(o=>o.type==='circle'?Math.hypot(x-o.x,z-o.z)<o.r+1:Math.abs(x-o.x)<o.hx+1&&Math.abs(z-o.z)<o.hz+1))continue;
     if(sites.some(p=>Math.hypot(p.x-x,p.z-z)<1.1))continue;
     sites.push({x,z,bush:rnd()<.32,angle:rnd()*Math.PI*2,scale:.7+rnd()*.6});
    }}
+   // Additional plant clusters only on the two retained village grass islands.
+   function villagePlant164(x,z){
+    if(!villageInside164(x,z)||villageStone164(x,z)>.04||lakeDistance(x,z)<1.1||Math.hypot(x+11.5,z+14)<3.1)return;
+    if(worldColliders.some(o=>o.type==='circle'?Math.hypot(x-o.x,z-o.z)<o.r+.65:Math.abs(x-o.x)<o.hx+.65&&Math.abs(z-o.z)<o.hz+.65))return;
+    if(sites.some(p=>Math.hypot(p.x-x,p.z-z)<.9))return;
+    sites.push({x,z,bush:rnd()<.35,angle:rnd()*Math.PI*2,scale:.65+rnd()*.7});
+   }
+   for(let i=0;i<(mobileQuality?95:180);i++){
+    const a=rnd()*Math.PI*2,r=lakeEdge(a)+1.4+rnd()*1.9;
+    villagePlant164(-38+Math.cos(a)*r,-12+Math.sin(a)*r);
+   }
+   for(let i=0;i<(mobileQuality?55:100);i++){
+    const a=rnd()*Math.PI*2,r=.48+rnd()*.39;
+    villagePlant164(-11.5+Math.cos(a)*8*r,-14+Math.sin(a)*7*r);
+   }
    const bushes=variants.filter(n=>/^bush/i.test(n.name)),grasses=variants.filter(n=>/^grass/i.test(n.name));
    for(const p of sites){const preferred=p.bush?bushes:grasses;const pool=preferred.length?preferred:variants;p.variant=pool[Math.floor(rnd()*pool.length)];}
    for(const v of variants){
