@@ -58,12 +58,12 @@ const THREE=window.THREE,canvas=document.getElementById('game');
 const mobileQuality=matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobileQuality,alpha:false,powerPreference:"high-performance"});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobileQuality?1.15:1.5));renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=!mobileQuality;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=!mobileQuality;renderer.shadowMap.type=THREE.PCFShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb7c0);scene.fog=new THREE.Fog(0x9bb7c0,65,195);
 const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,220);
-const hemi=new THREE.HemisphereLight(0xdcecff,0x40513a,1.05);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffe1b0,1.65);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
+const hemi=new THREE.HemisphereLight(0xdcecff,0x40513a,1.18);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffe7c4,1.48);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=3.5;sun.shadow.bias=-0.00015;sun.shadow.normalBias=.025;sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);
 function makeSurfaceTexture(base,seed=1,scale=1){
  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
  x.fillStyle=base;x.fillRect(0,0,256,256);
