@@ -62,8 +62,8 @@ renderer.shadowMap.enabled=!mobileQuality;renderer.shadowMap.type=THREE.PCFShado
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb7c0);scene.fog=new THREE.Fog(0x9bb7c0,65,195);
 const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,220);
-const hemi=new THREE.HemisphereLight(0xdcecff,0x40513a,1.18);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffe7c4,1.48);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=4.5;sun.shadow.bias=-0.00015;sun.shadow.normalBias=.025;sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);scene.add(sun.target);
+const hemi=new THREE.HemisphereLight(0xe0e9ef,0x62704c,1.02);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffe8ca,1.65);sun.position.set(-25,38,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=5;sun.shadow.bias=-0.00015;sun.shadow.normalBias=.025;sun.shadow.camera.left=-55;sun.shadow.camera.right=55;sun.shadow.camera.top=55;sun.shadow.camera.bottom=-55;scene.add(sun);scene.add(sun.target);
 // Keep the same soft shadow coverage around the hero throughout the world.
 let shadowScan173=0;const shadowMaterials173=new WeakSet();
 function updateWorldShadows173(dt){if(mobileQuality)return;const step=110/2048,x=Math.round(player.position.x/step)*step,z=Math.round(player.position.z/step)*step;sun.target.position.set(x,0,z);sun.position.set(x-25,38,z+18);shadowScan173-=dt;if(shadowScan173>0)return;shadowScan173=.8;scene.traverse(o=>{if(!o.isMesh||!o.castShadow)return;for(const m of (Array.isArray(o.material)?o.material:[o.material])){if(!m||shadowMaterials173.has(m))continue;shadowMaterials173.add(m);if((m.transparent||m.alphaMap)&& (m.map||m.alphaMap)&&m.opacity>=.95&&m.alphaTest<.4){m.alphaTest=.45;m.needsUpdate=true;}}});}
@@ -184,8 +184,8 @@ for(const [x,z,u,v,stone] of roadSegments111){
   p.setZ(j,landHeight(wx,wz));
   uv.setXY(j,wx/2.8,-wz/2.8);
   const dist=Math.min(...roadSegments111.map(r=>roadDistance111(wx,wz,r)));
-  const noise=.10*Math.sin(wx*3.1+wz*2.7)*Math.sin(wx*1.7-wz*4.1);
-  const fade=stone?1:1-THREE.MathUtils.smoothstep(wx+noise*8,60,78);edges.push(THREE.MathUtils.clamp((half-dist+noise)/.85,0,1)*fade*THREE.MathUtils.smoothstep(wx,23.45,24.25));
+  const noise=.24*Math.sin(wx*3.1+wz*2.7)*Math.sin(wx*1.7-wz*4.1);
+  const fade=stone?1:1-THREE.MathUtils.smoothstep(wx+noise*8,60,78);edges.push(THREE.MathUtils.clamp((half-dist+noise)/1.05,0,1)*fade*THREE.MathUtils.smoothstep(wx,23.45,24.25));
  }
  geo.setAttribute('roadEdge111',new THREE.Float32BufferAttribute(edges,1));geo.computeVertexNormals();
  const road=new THREE.Mesh(geo,stone?stoneRoad111:dirtRoad111);road.rotation.x=-Math.PI/2;road.position.set(cx,.045,cz);road.receiveShadow=true;road.renderOrder=-5;scene.add(road);
@@ -1124,17 +1124,45 @@ function inventoryIcon162(kind){
  return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'+(shapes[kind]||shapes.other)+'</svg>');
 }
 function inventoryEscape162(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+let bagSelection184=null,bagPreview184=null,bagAngle184=.25;
+const bagEsc184=inventoryEscape162;
+function bagIcon184(it){return it.kind==='potion'?potionIcon165(it.potionId):inventoryIcon162(it.slot||'other');}
+function bagRarity184(it){return /legend/i.test(it.rarity||'')?'legend':/épico|epic/i.test(it.rarity||'')?'epic':/raro|rare/i.test(it.rarity||'')?'rare':/poco|uncommon/i.test(it.rarity||'')?'green':'common';}
+function bagTile184(it,label){return it?'<img src="'+bagIcon184(it)+'" alt=""><span>'+bagEsc184(label||it.name)+'</span>'+(it.qty>1?'<b>'+it.qty+'</b>':''):'<span class="bagEmpty184">◇ '+bagEsc184(label||'')+'</span>';}
 function renderInventory162(){
- const items=p.inventory||[],capacity=Math.max(30,items.length),cells=[];
-
- items.forEach((it,i)=>cells.push({...it,i}));
- const tile=(it,label)=>it?'<img src="'+(it.kind==='potion'?potionIcon165(it.potionId):inventoryIcon162(it.slot||'other'))+'" alt=""><small>'+inventoryEscape162(label||it.name)+'</small>'+(it.qty?'<b>'+it.qty+'</b>':''):'<span class="invEmpty">'+inventoryEscape162(label||'')+'</span>';
- return '<h2>Inventario</h2><p>Oro: '+p.gold+' · '+cells.length+'/'+capacity+' espacios</p><h3>Equipamiento</h3><div class="invEquip162">'+EQUIP_SLOTS.map(([slot,label])=>'<div class="invCell162" title="'+inventoryEscape162(p.equipment[slot]?.name||label)+'">'+tile(p.equipment[slot],label)+'</div>').join('')+'</div><h3>Cinturón de pociones</h3><p>Toca un hueco para asignar una poción.</p><div class="invBelt165">'+beltMarkup165(true)+'</div><h3>Bolsa</h3><div class="invGrid162">'+Array.from({length:capacity},(_,i)=>{const it=cells[i];return it?'<button class="invCell162" onclick="inspectItem162('+it.i+')" aria-label="'+inventoryEscape162(it.name)+'">'+tile(it)+'</button>':'<div class="invCell162 empty"></div>';}).join('')+'</div><div id="invDetail162" aria-live="polite">Selecciona un objeto para ver sus detalles.</div>';
+ const items=p.inventory||[],capacity=Math.max(30,items.length), filtered=items.map((it,i)=>({it,i}));
+ return '<header class="bagHeader184"><div><small>CRÓNICAS DE MIR · AVENTURERO</small><h2>Equipo y bolsa</h2></div><div class="bagGold184">◈ '+p.gold+' oro <span>'+items.length+'/'+capacity+' espacios</span></div><button onclick="closePanel()" aria-label="Cerrar bolsa">✕</button></header><div class="bagLayout184"><aside class="bagGear184"><h3>Equipado</h3>'+EQUIP_SLOTS.map(([slot,label],i)=>'<button class="bagTile184 gear '+(p.equipment[slot]?bagRarity184(p.equipment[slot]):'empty')+'" onclick="bagInspectGear184('+i+')">'+bagTile184(p.equipment[slot],label)+'</button>').join('')+'<button onclick="openPanel(\'smith\')">Forja ↗</button></aside><section class="bagCharacter184"><div class="bagName184">'+bagEsc184(player.userData.appearance119?.name||'Aventurero')+' <small>Nv. '+p.lvl+'</small></div><canvas id="bagCanvas184" width="320" height="400" aria-label="Vista 3D del personaje"></canvas><div class="bagRotate184"><button onclick="bagRotate184(-.5)">↶</button><span>Arrastra para girar</span><button onclick="bagRotate184(.5)">↷</button></div><button class="bagStatButton185" onclick="bagAttributes185()">⌕ Atributos detallados</button><div class="bagStats184"><div>Ataque <b>'+p.damage+'</b></div><div>Defensa <b>'+(p.defense||0)+'</b></div><div>Vida <b>'+Math.ceil(p.hp)+'/'+p.maxHp+'</b></div><div>Maná <b>'+Math.ceil(p.mp)+'/'+p.maxMp+'</b></div></div></section><section class="bagStorage184"><h3>Inventario</h3><div class="bagGrid184">'+filtered.map(({it,i})=>'<button class="bagTile184 '+bagRarity184(it)+'" onclick="inspectItem162('+i+')" data-index="'+i+'" title="'+bagEsc184(it.name)+'">'+bagTile184(it)+'</button>').join('')+Array.from({length:Math.max(0,capacity-items.length)},()=>'<div class="bagTile184 empty"></div>').join('')+'</div><div id="invDetail162" aria-live="polite">Selecciona un objeto para consultar sus atributos.</div><h3>Cinturón rápido</h3><div class="invBelt165">'+beltMarkup165(true)+'</div></section></div>';
 }
-window.inspectItem162=function(i){const it=p.inventory[i];if(!it)return;document.getElementById('invDetail162').innerHTML='<strong>'+inventoryEscape162(it.name)+'</strong> · Cantidad: '+it.qty+(it.rarity?' · '+inventoryEscape162(it.rarity):'')+(it.kind==='equipment'?'<br> Ataque +'+(it.attack||0)+' · Defensa +'+(it.defense||0)+' · PV +'+(it.hp||0)+' <button onclick="equipInventory162('+i+')">Equipar</button>':it.kind==='potion'?'<button onclick="useInventoryPotion165('+i+')">Usar</button>':'');};
-window.equipInventory162=i=>{const it=p.inventory[i];if(it)equipItem(it.name);};
-function openPanel(type){document.getElementById('menu167').hidden=true;document.getElementById('menuToggle167').setAttribute('aria-expanded','false');document.getElementById('modal').classList.toggle('map167',type==='map');let s='';ensureEquipment();if(type==='hero')s=`<h2>Héroe · Nivel ${p.lvl}</h2><p>PV ${Math.ceil(p.hp)}/${p.maxHp} · Maná ${Math.ceil(p.mp)}/${p.maxMp} · Energía ${Math.round(energy76)}/100 · EXP ${p.xp}/${p.next} · Ataque ${p.damage} · Defensa ${p.defense||0}</p><p>Puntos de mejora: ${p.skillPoints}</p><h3>Habilidades · Rango ${skillRank76()}</h3>${skills76.map(a=>`<p>${a.name} · ${a.cost} maná · ${a.cd}s</p>`).join('')}<h3>Equipamiento</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<button onclick="upgrade()">Mejorar ataque (+5)</button>`;if(type==='bag')s=renderInventory162();if(type==='bestiary')s=bestiary182();if(type==='smith')s=openSmith();if(type.startsWith('npc72:'))s=panel72(type.slice(6));if(type==='map')s=`<h2>Mapa del mundo</h2><div class="mapToolbar167"><button onclick="zoomMap167(0.8)">−</button><span id="mapZoom167">100%</span><button onclick="zoomMap167(1.25)">+</button><button onclick="centerMap167()">Mi posición</button><button onclick="resetMap167()">Vista general</button></div><canvas id="worldMap71" width="540" height="540"></canvas><p>Arrastra para explorar · Rueda o pellizco para ampliar</p><p>⚪ Tú · 🟠 Monstruos · 🟣 Jefe · 🟡 Edificios</p>`;document.getElementById('modalContent').innerHTML=s;document.getElementById('modal').style.display='flex';if(type==='map'){mapView167={zoom:1,x:270,y:270};setupMap167();}}
-function closePanel(){document.getElementById('modal').style.display='none'}
+window.bagAttributes185=()=>{
+ const eq=field=>EQUIP_SLOTS.reduce((n,[slot])=>n+equipmentBonus(slot,field),0);
+ const rows=[['Ataque',p.damage,p.baseDamage,eq('attack')],['Defensa',p.defense||0,0,eq('defense')],['Vida máxima',p.maxHp,p.maxHp-eq('hp'),eq('hp')],['Maná máximo',p.maxMp,p.maxMp,0],['Evasión','—','—','—'],['Precisión','—','—','—'],['Bonificación EXP','0 %','0 %','0 %'],['Bonificación ataque','—','—','—']];
+ document.getElementById('invDetail162').innerHTML='<h3>Atributos y procedencia</h3><div class="bagAttr185"><table><thead><tr><th>Atributo</th><th>Total</th><th>Base</th><th>Equipo</th></tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+bagEsc184(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table><p>Espíritus · Códice · Piedras mágicas: sistemas aún no disponibles.</p><p>— indica un atributo todavía no implementado.</p></div>';
+};
+function bagDetails184(it,actions){return '<div class="bagDetail184"><img src="'+bagIcon184(it)+'" alt=""><div><strong>'+bagEsc184(it.name)+'</strong> '+(it.reinforce182?' +'+it.reinforce182:'')+'<p>'+bagEsc184(it.rarity||'Común')+' · Cantidad: '+(it.qty||1)+'</p>'+(it.kind==='equipment'?'<p>Ataque +'+(it.attack||0)+' · Defensa +'+(it.defense||0)+' · PV +'+(it.hp||0)+'</p>':'')+actions+'</div></div>';}
+window.inspectItem162=i=>{const it=p.inventory[i];if(!it)return;bagSelection184=it;document.querySelectorAll('.bagGrid184 button').forEach(el=>el.classList.toggle('selected',Number(el.dataset.index)===i));document.getElementById('invDetail162').innerHTML=bagDetails184(it,it.kind==='equipment'?'<button onclick="equipInventory162('+i+')">Equipar</button>':it.kind==='potion'?'<button onclick="useInventoryPotion165('+i+')">Usar</button>':'');};
+window.bagInspectGear184=i=>{const slot=EQUIP_SLOTS[i]?.[0],it=p.equipment[slot];document.getElementById('invDetail162').innerHTML=it?bagDetails184(it,'<button onclick="bagUnequip184('+i+')">Desequipar</button>'):'Hueco de equipo vacío.';};
+function bagReturn184(it){p.inventory.push({...it,qty:1});}
+function bagChanged184(){recalcEquipment();p.hp=Math.max(0,p.hp);refreshEquipmentVisual();save();hud();openPanel('bag');}
+window.equipInventory162=i=>{const it=p.inventory[i];if(!it||it.kind!=='equipment'||!EQUIP_SLOTS.some(([slot])=>slot===it.slot))return;const old=p.equipment[it.slot];p.equipment[it.slot]={...it,qty:1};if(--it.qty<=0)p.inventory.splice(i,1);if(old)bagReturn184(old);bagChanged184();msg(it.name+' equipado');};
+window.bagUnequip184=i=>{const slot=EQUIP_SLOTS[i]?.[0],it=p.equipment[slot];if(!it)return;if(p.inventory.length>=30)return msg('Bolsa llena');bagReturn184(it);delete p.equipment[slot];bagChanged184();};
+function stopBag184(){if(bagPreview184){bagPreview184.target.dispose();bagPreview184=null;}}
+window.bagRotate184=angle=>{bagAngle184+=angle;};
+function setupBag184(){const c=document.getElementById('bagCanvas184');let x=null;c.onpointerdown=e=>{x=e.clientX;c.setPointerCapture(e.pointerId);};c.onpointermove=e=>{if(x!==null){bagAngle184+=(e.clientX-x)*.012;x=e.clientX;}};c.onpointerup=c.onpointercancel=c.onlostpointercapture=()=>{x=null;};}
+function drawBag184(t){
+ const c=document.getElementById('bagCanvas184');if(!c)return;
+ const source=modularHero119?.root||player;
+ if(!bagPreview184||bagPreview184.source!==source){
+ stopBag184();
+ const scene184=new THREE.Scene(),model=cloneRiggedModel(source);model.position.set(0,0,0);model.rotation.set(0,0,0);model.traverse(o=>{if(o.isSprite)o.visible=false;});scene184.add(model);model.updateMatrixWorld(true);
+ const cam=new THREE.PerspectiveCamera(34,320/400,.01,30);cam.position.set(0,1.12,4.6);cam.lookAt(0,1.02,0);
+ scene184.background=new THREE.Color(0x182c2d);scene184.add(new THREE.HemisphereLight(0xfff6e7,0x465e5c,1.5));const light=new THREE.DirectionalLight(0xffe3b2,1.5);light.position.set(3,5,4);scene184.add(light);
+ bagPreview184={source,scene184,model,cam,target:new THREE.WebGLRenderTarget(320,400),pixels:new Uint8Array(320*400*4),next:0};
+ }
+ const q=bagPreview184;if(t<q.next)return;q.next=t+90;q.model.rotation.y=bagAngle184;
+ const prev=renderer.getRenderTarget();try{renderer.setRenderTarget(q.target);renderer.render(q.scene184,q.cam);renderer.readRenderTargetPixels(q.target,0,0,320,400,q.pixels);const ctx=c.getContext('2d'),img=ctx.createImageData(320,400);for(let y=0;y<400;y++)img.data.set(q.pixels.subarray((399-y)*1280,(400-y)*1280),y*1280);ctx.putImageData(img,0,0);}finally{renderer.setRenderTarget(prev);}
+}
+function openPanel(type){document.getElementById('menu167').hidden=true;document.getElementById('menuToggle167').setAttribute('aria-expanded','false');document.getElementById('modal').classList.toggle('map167',type==='map');document.getElementById('modal').classList.toggle('bag184',type==='bag');if(type!=='bag')stopBag184();let s='';ensureEquipment();if(type==='hero')s=`<h2>Héroe · Nivel ${p.lvl}</h2><p>PV ${Math.ceil(p.hp)}/${p.maxHp} · Maná ${Math.ceil(p.mp)}/${p.maxMp} · Energía ${Math.round(energy76)}/100 · EXP ${p.xp}/${p.next} · Ataque ${p.damage} · Defensa ${p.defense||0}</p><p>Puntos de mejora: ${p.skillPoints}</p><h3>Habilidades · Rango ${skillRank76()}</h3>${skills76.map(a=>`<p>${a.name} · ${a.cost} maná · ${a.cd}s</p>`).join('')}<h3>Equipamiento</h3>${EQUIP_SLOTS.map(([slot,label])=>`<p>${label}: ${p.equipment[slot]?p.equipment[slot].icon+' '+p.equipment[slot].name:'Vacío'}</p>`).join('')}<button onclick="upgrade()">Mejorar ataque (+5)</button>`;if(type==='bag')s=renderInventory162();if(type==='bestiary')s=bestiary182();if(type==='smith')s=openSmith();if(type.startsWith('npc72:'))s=panel72(type.slice(6));if(type==='map')s=`<h2>Mapa del mundo</h2><div class="mapToolbar167"><button onclick="zoomMap167(0.8)">−</button><span id="mapZoom167">100%</span><button onclick="zoomMap167(1.25)">+</button><button onclick="centerMap167()">Mi posición</button><button onclick="resetMap167()">Vista general</button></div><canvas id="worldMap71" width="540" height="540"></canvas><p>Arrastra para explorar · Rueda o pellizco para ampliar</p><p>⚪ Tú · 🟠 Monstruos · 🟣 Jefe · 🟡 Edificios</p>`;document.getElementById('modalContent').innerHTML=s;document.getElementById('modal').style.display='flex';if(type==='bag')setupBag184();if(type==='map'){mapView167={zoom:1,x:270,y:270};setupMap167();}}
+function closePanel(){stopBag184();document.getElementById('modal').style.display='none'}
 function upgrade(){if(p.skillPoints<=0){msg('No tienes puntos');return}p.skillPoints--;p.baseDamage=(p.baseDamage||p.damage)+5;recalcEquipment();openPanel('hero');save()}
 window.attack=attack;window.special=special;window.potion=potion;window.lockTarget=lockTarget;window.openPanel=openPanel;window.closePanel=closePanel;window.upgrade=upgrade;window.equipItem=equipItem;
 // Joystick: left screen zone; camera: right screen zone. They never share movement state.
@@ -1372,7 +1400,7 @@ async function sync181(){const n=localNet181;if(n.busy)return;n.busy=true;try{
  for(const id of n.peers.keys())if(!seen.has(id))removePeer181(id);netLabel181('LOCAL · '+(n.peers.size+1)+' jugadores');
  }catch(e){netLabel181('LOCAL · reconectando');for(const id of n.peers.keys())removePeer181(id);}finally{n.busy=false;}}
 function updateNetwork181(dt,t){const n=localNet181;if(!n.enabled)return;if(t>=n.next){n.next=t+150;sync181();}for(const r of n.peers.values()){r.g.position.lerp(r.target,1-Math.exp(-dt*12));const delta=Math.atan2(Math.sin(r.angle-r.g.rotation.y),Math.cos(r.angle-r.g.rotation.y));r.g.rotation.y+=delta*Math.min(1,dt*12);if(r.avatar){r.avatar.animate(dt,r.moving?1:0,r.attack,r.skill);r.attack=Math.max(0,r.attack-dt);continue;}r.phase+=dt*10;const swing=r.moving?Math.sin(r.phase)*.65:0;const a=r.g.userData.animParts;a.legs[0].rotation.x=swing;a.legs[1].rotation.x=-swing;a.arms[0].rotation.x=-swing*.6;a.arms[1].rotation.x=r.attack>0?-1.2:swing*.6;r.attack=Math.max(0,r.attack-dt);}}
-let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){vegetationWind162.value=t*.001;update(dt);updateNetwork181(dt,t);updateWorldShadows173(dt);renderer.render(scene,camera);}requestAnimationFrame(loop)}
+let last=performance.now();function loop(t){const dt=Math.min(.10,(t-last)/1000);last=t;if(!creatorOpen119){vegetationWind162.value=t*.001;update(dt);updateNetwork181(dt,t);updateMeadow183();contact183.position.set(player.position.x,surfaceY(player.position.x,player.position.z)+.065,player.position.z);contact183.visible=lakeDistance(player.position.x,player.position.z)>0;updateWorldShadows173(dt);renderer.render(scene,camera);if(document.getElementById('modal').style.display==='flex'&&document.getElementById('bagCanvas184')){try{drawBag184(t);}catch(e){console.warn('Bag preview',e);stopBag184();}}}requestAnimationFrame(loop)}
 function updateHeroPortrait(root){
  const img=document.getElementById('heroPortrait');if(!img||!root)return;
  const previous=renderer.getRenderTarget(),target=new THREE.WebGLRenderTarget(192,192);
@@ -1456,7 +1484,7 @@ installForest("models/model-35.glb",1);
    centers.push([73,-30],[85,-31],[98,-31],[112,-31],[125,-28],[144,-27],[153,-18],[151,-3],[137,3],[123,3],[111,1],[97,1],[83,1],[72,-3]);
    centers.push([26,72],[25,85],[25,99],[25,113],[25,130],[59,72],[59,85],[59,99],[59,113],[59,130],[33,150],[51,150]);
    centers.push([-46,-31],[-35,-32],[-28,-32],[-12,-34],[5,-34],[20,-34],[-46,17],[-36,17],[-24,19],[0,19],[12,19],[20,12],[19,1],[-7,-14],[-16,-14],[-31,-1],[-47,-2]);
-   for(const [cx,cz] of centers){for(let i=0;i<(mobileQuality?15:30);i++){
+   for(const [cx,cz] of centers){for(let i=0;i<(mobileQuality?20:42);i++){
     const x=cx+(rnd()-.5)*9,z=cz+(rnd()-.5)*9;
     if(villageInside164(x,z)&&villageStone164(x,z)>.05)continue;
     if((x> -55&&x<26&&z> -40&&z<26&&(x< -51||x>22||z< -36||z>22))||(Math.hypot(x-11,z+8)<4)||(Math.hypot(x-14,z+20)<4)||(Math.hypot(x+17,z+26)<4)||(Math.hypot(x+5,z+29)<4)||(x>-32&&x< -6&&z>3&&z<22)||(x>-25&&x<22&&z>-37&&z< -25)||(x>0&&x<10&&z>-8&&z<3)||Math.hypot(x+11.5,z+14)<4||lakeDistance(x,z)<2.5||surfaceY(x,z)>9||roadSamples.some(p=>Math.hypot(p.x-x,p.z-z)<4))continue;
@@ -1464,7 +1492,7 @@ installForest("models/model-35.glb",1);
     if(z>65&&(Math.abs(x-42)<5||BEAR_FORMATION.packCenters.some(([px,pz])=>Math.hypot(x-px,z-pz)<5.8)||Math.hypot(x-42,z-142)<9||Math.hypot(x-42,z-132)<6))continue;
     if(worldColliders.some(o=>o.type==='circle'?Math.hypot(x-o.x,z-o.z)<o.r+1:Math.abs(x-o.x)<o.hx+1&&Math.abs(z-o.z)<o.hz+1))continue;
     if(sites.some(p=>Math.hypot(p.x-x,p.z-z)<1.1))continue;
-    sites.push({x,z,bush:rnd()<.32,angle:rnd()*Math.PI*2,scale:.7+rnd()*.6});
+    sites.push({x,z,bush:rnd()<.32,angle:rnd()*Math.PI*2,scale:.8+rnd()*.85});
    }}
    // Additional plant clusters only on the two retained village grass islands.
    function villagePlant164(x,z){
@@ -1496,6 +1524,39 @@ installForest("models/model-35.glb",1);
   },e=>console.warn('Vegetación opcional no disponible',e));
  }
  installSmallPlants81();
+
+ // v183: original meadow layers, chunked by distance to keep draw cost bounded.
+ const meadowChunks183=[];
+ function installMeadow183(){
+ let seed=18391;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const vertices=[],colors=[];const palette=[0x536b35,0x71804a,0x899052,0x747745,0xa49a66].map(c=>new THREE.Color(c));
+ function tri(a,b,c,ca,cb,cc){vertices.push(...a,...b,...c);for(const col of [ca,cb,cc])colors.push(col.r,col.g,col.b);}
+ for(let i=0;i<9;i++){const a=rnd()*6.283,dx=Math.cos(a),dz=Math.sin(a),x=(rnd()-.5)*.46,z=(rnd()-.5)*.46,w=.018+rnd()*.025,y=.23+rnd()*.43,bend=.09+rnd()*.13;
+ const col=palette[i%palette.length],base=col.clone().multiplyScalar(.62),tip=col.clone().multiplyScalar(1.18);
+ const A=[x-dz*w,0,z+dx*w],B=[x+dz*w,0,z-dx*w],C=[x+dx*bend*.4-dz*w*.65,y*.55,z+dz*bend*.4+dx*w*.65],D=[x+dx*bend*.4+dz*w*.65,y*.55,z+dz*bend*.4-dx*w*.65],E=[x+dx*bend,y,z+dz*bend];tri(A,B,C,base,base,col);tri(B,D,C,base,col,col);tri(C,D,E,col,col,tip);}
+ const grassGeo=new THREE.BufferGeometry();grassGeo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));grassGeo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));grassGeo.computeVertexNormals();
+ const grassMat=windMaterial162(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1}),.15);
+ const flowerGeo=new THREE.BufferGeometry(),fv=[],fc=[];function flowerTri(a,b,c,col){fv.push(...a,...b,...c);for(let i=0;i<3;i++)fc.push(col.r,col.g,col.b);}
+ const stem=new THREE.Color(0x52663a),petal=new THREE.Color(0xffffff),center=new THREE.Color(0xd9a23b);
+ for(let j=0;j<3;j++){const x=(rnd()-.5)*.28,z=(rnd()-.5)*.28,y=.22+rnd()*.18;flowerTri([x-.009,0,z],[x+.009,0,z],[x,y,z],stem);flowerTri([x,0,z-.009],[x,0,z+.009],[x,y,z],stem);for(let k=0;k<7;k++){const a=k*6.283/7,b=a+.34,c=a-.34;flowerTri([x,y,z],[x+Math.cos(b)*.078,y+.012,z+Math.sin(b)*.078],[x+Math.cos(c)*.078,y+.012,z+Math.sin(c)*.078],petal);flowerTri([x,y+.015,z],[x+Math.cos(a)*.023,y+.015,z+Math.sin(a)*.023],[x+Math.cos(a+.9)*.023,y+.015,z+Math.sin(a+.9)*.023],center);}}
+ flowerGeo.setAttribute('position',new THREE.Float32BufferAttribute(fv,3));flowerGeo.setAttribute('color',new THREE.Float32BufferAttribute(fc,3));flowerGeo.computeVertexNormals();
+ const flowerMat=windMaterial162(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:1}),.09);
+ const rockGeo=new THREE.IcosahedronGeometry(1,1);const pos=rockGeo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),k=1+.09*Math.sin(x*13+y*17+z*11);pos.setXYZ(i,x*k,y*k,z*k);}rockGeo.computeVertexNormals();
+ const rockMat=new THREE.MeshStandardMaterial({map:rock67,color:0xb1a99a,roughness:1});
+ const dummy=new THREE.Object3D(),tile=14;
+ function batch(geo,mat,points,kind,parent){if(!points.length)return;const mesh=new THREE.InstancedMesh(geo,mat,points.length);for(let i=0;i<points.length;i++){const p=points[i];dummy.position.set(p.x,landHeight(p.x,p.z)+(kind==='rock'?-.035:.015),p.z);dummy.rotation.set(kind==='rock'?p.t:0,p.a,0);dummy.scale.set(p.s,kind==='rock'?p.s*.55:p.s,p.s);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(kind==='flower')mesh.setColorAt(i,new THREE.Color(p.yellow?0xffc34f:0xffffff));}mesh.instanceMatrix.needsUpdate=true;mesh.frustumCulled=false;mesh.receiveShadow=!mobileQuality;mesh.castShadow=kind==='rock'&&!mobileQuality;parent.add(mesh);}
+ for(let cx=-56;cx<156;cx+=tile)for(let cz=-42;cz<78;cz+=tile){const grass=[],flowers=[],rocks=[];const count=mobileQuality?75:220;for(let i=0;i<count;i++){
+ const x=cx+rnd()*tile,z=cz+rnd()*tile,stone=villageInside164(x,z)?villageStone164(x,z):0,d=lakeDistance(x,z);if(d<.55||landHeight(x,z)>8||blockedAt(x,z))continue;
+ const road=Math.min(x>24&&x<78?Math.abs(z+14):99,...bearRoad178.map(r=>roadDistance111(x,z,r))); if(road<1.65||stone>.72)continue;
+ const patch=.5+.28*Math.sin(x*.73+Math.sin(z*.39)*2)+.22*Math.cos(z*.84-x*.41);if(rnd()>.35+patch*.65)continue;
+ const p={x,z,a:rnd()*6.283,s:.55+rnd()*.7,t:rnd()*.5,yellow:rnd()<.45};grass.push(p);
+ if(patch>.62&&rnd()<.07)flowers.push({...p,s:.7+rnd()*.4});if(rnd()<.017&&road>2.5)rocks.push({...p,s:.14+rnd()*.45});}
+ if(!grass.length)continue;const group=new THREE.Group();batch(grassGeo,grassMat,grass,'grass',group);batch(flowerGeo,flowerMat,flowers,'flower',group);batch(rockGeo,rockMat,rocks,'rock',group);scene.add(group);meadowChunks183.push({group,x:cx+tile/2,z:cz+tile/2});}
+ }
+ function updateMeadow183(){for(const c of meadowChunks183)c.group.visible=Math.hypot(c.x-player.position.x,c.z-player.position.z)<(mobileQuality?31:49);}
+ installMeadow183();updateMeadow183();
+ const contactCanvas183=document.createElement('canvas');contactCanvas183.width=contactCanvas183.height=64;const contactCtx183=contactCanvas183.getContext('2d'),contactGrad183=contactCtx183.createRadialGradient(32,32,3,32,32,31);contactGrad183.addColorStop(0,'rgba(15,23,17,.36)');contactGrad183.addColorStop(1,'rgba(15,23,17,0)');contactCtx183.fillStyle=contactGrad183;contactCtx183.fillRect(0,0,64,64);const contact183=new THREE.Mesh(new THREE.PlaneGeometry(1.55,1.25),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(contactCanvas183),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));contact183.rotation.x=-Math.PI/2;scene.add(contact183);
+
  // Real grass: use the opaque ground material from the supplied GLB, not its 2000 individual cards.
  function installForestGround114(){
  const material=ground.material,loader=new THREE.TextureLoader();
@@ -1505,12 +1566,12 @@ installForest("models/model-35.glb",1);
    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
    tex.repeat.set(repeat,repeat);
    tex.anisotropy=Math.min(mobileQuality?4:8,renderer.capabilities.getMaxAnisotropy());
-   if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setHex(0xe1f0ce);}
+   if(srgb){tex.encoding=THREE.sRGBEncoding;material.color.setHex(0xd4dec0);}
    material[field]=tex;material.needsUpdate=true;
   },undefined,()=>console.warn('Grass Ground texture unavailable:',suffix));
  }
  material.bumpMap=null;material.roughness=1;
- material.normalScale.set(mobileQuality?.4:.65,mobileQuality?.4:.65);
+ material.normalScale.set(mobileQuality?.5:.85,mobileQuality?.5:.85);
  loadGrass('diff','map',true);
  loadGrass('nor_gl','normalMap',false);
  loadGrass('rough','roughnessMap',false);
